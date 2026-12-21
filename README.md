@@ -18,3 +18,4 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 - `/gate-management` — list active visitors and check them out.
 - `/deliveries` — record delivery walk-ins and review delivery passes for today with text search and status filters.
 - `/parcels` — register parcels, list pending pickups and verify resident OTPs. The shared staff response excludes the stored pickup OTP.
+- `/handovers` — create community-scoped shift handovers, list today’s handovers and acknowledge each unresolved item before completing a handover.

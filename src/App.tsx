@@ -6,6 +6,7 @@ import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner,
 import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
+import ShiftHandoverPage from './ShiftHandoverPage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -19,6 +20,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'gate-management', label: 'Gate Management', href: '/gate-management' },
   { id: 'deliveries', label: 'Deliveries', href: '/deliveries' },
   { id: 'parcels', label: 'Parcel Desk', href: '/parcels' },
+  { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
@@ -26,7 +28,7 @@ function errorMessage(error: unknown): string { return error instanceof Error ? 
 
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const pathname = window.location.pathname;
-  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : 'overview';
+  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : 'overview';
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
     <PortalAccessProvider
@@ -43,7 +45,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'overview' ? <>
+        {activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
