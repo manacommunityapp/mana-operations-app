@@ -7,6 +7,7 @@ import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
 import ShiftHandoverPage from './ShiftHandoverPage';
+import { AmenityGatePage, GroupArrivalsPage, TowerArrivalsPage } from './GateDeskPages';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -19,6 +20,9 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'visitor-entry', label: 'Visitor Entry', href: '/visitor-entry' },
   { id: 'gate-management', label: 'Gate Management', href: '/gate-management' },
   { id: 'deliveries', label: 'Deliveries', href: '/deliveries' },
+  { id: 'group-arrivals', label: 'Group Arrivals', href: '/group-arrivals' },
+  { id: 'tower-arrivals', label: 'Tower Arrivals', href: '/tower-arrivals' },
+  { id: 'amenity-gate', label: 'Amenity Gate', href: '/amenity-gate' },
   { id: 'parcels', label: 'Parcel Desk', href: '/parcels' },
   { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
@@ -28,7 +32,9 @@ function errorMessage(error: unknown): string { return error instanceof Error ? 
 
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const pathname = window.location.pathname;
-  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : 'overview';
+  const canManageGate = user.permissions?.includes('Manage Gate') ?? false;
+  const canManageAmenity = canManageGate || (user.permissions?.includes('Manage Resources') ?? false);
+  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : pathname === '/group-arrivals' ? 'group-arrivals' : pathname === '/tower-arrivals' ? 'tower-arrivals' : pathname === '/amenity-gate' ? 'amenity-gate' : 'overview';
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
     <PortalAccessProvider
@@ -45,7 +51,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
