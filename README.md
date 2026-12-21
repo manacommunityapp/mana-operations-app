@@ -7,7 +7,14 @@ Independent React + TypeScript portal for the Mana ecosystem.
 From the frontend workspace root after installing pnpm dependencies:
 
 ```sh
-pnpm --filter '@mana/operations-app' dev
+pnpm --filter '@manacommunityapp/operations-app' dev
 ```
 
-This repository starts as a clean shell. Complete page-level route, component, API, auth, permission, and tenant inventory before migrating production routes. Backend authorization remains authoritative.
+The shell restores the cookie-backed Mana session, supports sign-in/sign-out, and applies the shared `operations` access rule before mounting the workspace. Visitor Entry, Gate Management, and Deliveries now use the community-scoped visitor API. Walk-in entries carry an idempotency key; check-in and check-out require the backend `Manage Gate` authority. Staff Tasks remains disabled until its source workflow and permissions are mapped. Backend authorization remains authoritative.
+
+## Implemented routes
+
+- `/visitor-entry` — record a guest walk-in and review today's visitor entries.
+- `/gate-management` — list active visitors and check them out.
+- `/deliveries` — record delivery walk-ins and review delivery passes for today.
+- `/parcels` — register parcels, list pending pickups and verify resident OTPs. The shared staff response excludes the stored pickup OTP.
