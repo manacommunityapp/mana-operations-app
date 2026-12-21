@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
@@ -7,6 +7,9 @@ import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
 import ShiftHandoverPage from './ShiftHandoverPage';
+import { AmenityGatePage, GroupArrivalsPage, TowerArrivalsPage } from './GateDeskPages';
+import { MaterialPassesPage, UtilityVehiclesPage } from './GateRegisterPages';
+import HousekeepingPage from './HousekeepingPage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -19,8 +22,14 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'visitor-entry', label: 'Visitor Entry', href: '/visitor-entry' },
   { id: 'gate-management', label: 'Gate Management', href: '/gate-management' },
   { id: 'deliveries', label: 'Deliveries', href: '/deliveries' },
+  { id: 'group-arrivals', label: 'Group Arrivals', href: '/group-arrivals' },
+  { id: 'tower-arrivals', label: 'Tower Arrivals', href: '/tower-arrivals' },
+  { id: 'amenity-gate', label: 'Amenity Gate', href: '/amenity-gate' },
   { id: 'parcels', label: 'Parcel Desk', href: '/parcels' },
+  { id: 'utility-vehicles', label: 'Utility Vehicles', href: '/utility-vehicles' },
+  { id: 'material-passes', label: 'Material Passes', href: '/material-passes' },
   { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
+  { id: 'housekeeping', label: 'Housekeeping Tasks', href: '/housekeeping' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
@@ -28,7 +37,12 @@ function errorMessage(error: unknown): string { return error instanceof Error ? 
 
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const pathname = window.location.pathname;
-  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : 'overview';
+  const canManageGate = user.permissions?.includes('Manage Gate') ?? false;
+  const canManageAmenity = canManageGate || (user.permissions?.includes('Manage Resources') ?? false);
+  const canDecidePass = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'SECURITY_HEAD']);
+  const canManageRegisters = canDecidePass || (Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SECURITY', 'SECURITY_STAFF', 'SECURITY_GUARD', 'GUARD']));
+  const canViewHousekeeping = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN', 'STAFF', 'MANAGER']);
+  const activeItemId = navGroups.flatMap((group) => group.items).find((item) => item.href === pathname)?.id ?? 'overview';
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
     <PortalAccessProvider
@@ -45,7 +59,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
