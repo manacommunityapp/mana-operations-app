@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { getPortalAccessRule } from '@manacommunityapp/auth-sdk';
+import { getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
 import { AppShell, Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
@@ -8,6 +8,7 @@ import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
 import ShiftHandoverPage from './ShiftHandoverPage';
 import { AmenityGatePage, GroupArrivalsPage, TowerArrivalsPage } from './GateDeskPages';
+import { MaterialPassesPage, UtilityVehiclesPage } from './GateRegisterPages';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -24,6 +25,8 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'tower-arrivals', label: 'Tower Arrivals', href: '/tower-arrivals' },
   { id: 'amenity-gate', label: 'Amenity Gate', href: '/amenity-gate' },
   { id: 'parcels', label: 'Parcel Desk', href: '/parcels' },
+  { id: 'utility-vehicles', label: 'Utility Vehicles', href: '/utility-vehicles' },
+  { id: 'material-passes', label: 'Material Passes', href: '/material-passes' },
   { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
@@ -34,7 +37,9 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const pathname = window.location.pathname;
   const canManageGate = user.permissions?.includes('Manage Gate') ?? false;
   const canManageAmenity = canManageGate || (user.permissions?.includes('Manage Resources') ?? false);
-  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : pathname === '/group-arrivals' ? 'group-arrivals' : pathname === '/tower-arrivals' ? 'tower-arrivals' : pathname === '/amenity-gate' ? 'amenity-gate' : 'overview';
+  const canDecidePass = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'SECURITY_HEAD']);
+  const canManageRegisters = canDecidePass || (Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SECURITY', 'SECURITY_STAFF', 'SECURITY_GUARD', 'GUARD']));
+  const activeItemId = pathname === '/visitor-entry' ? 'visitor-entry' : pathname === '/gate-management' ? 'gate-management' : pathname === '/deliveries' ? 'deliveries' : pathname === '/parcels' ? 'parcels' : pathname === '/handovers' ? 'handovers' : pathname === '/group-arrivals' ? 'group-arrivals' : pathname === '/tower-arrivals' ? 'tower-arrivals' : pathname === '/amenity-gate' ? 'amenity-gate' : pathname === '/utility-vehicles' ? 'utility-vehicles' : pathname === '/material-passes' ? 'material-passes' : 'overview';
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
     <PortalAccessProvider
@@ -51,7 +56,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />

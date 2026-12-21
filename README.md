@@ -23,3 +23,5 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 - `/group-arrivals` — look up an invitation by code and check in individual guests. Requires Manage Gate; the backend verifies active invitation, event date and community.
 - `/tower-arrivals` — list visitors awaiting a tower arrival, filter by flat prefix and confirm arrival. Requires Manage Gate.
 - `/amenity-gate` — list today's active bookings, look up a booking by number and check in/out based on server eligibility. Requires Manage Gate or Manage Resources. The backend derives community scope and enforces booking status, time and payment eligibility.
+- `/utility-vehicles` — record utility vehicle arrivals and departures, list vehicles inside and view date-filtered visit history. Requires a community staff role.
+- `/material-passes` — lookup and clear goods movement passes, and approve or reject pending requests with an office manager role. The backend checks each pass against the authenticated community and status.
