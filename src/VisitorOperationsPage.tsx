@@ -27,6 +27,7 @@ export default function VisitorOperationsPage({ mode, canManage, guardName }: { 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [gate, setGate] = useState('MAIN_GATE');
   const [visitorName, setVisitorName] = useState('');
   const [visitorPhone, setVisitorPhone] = useState('');
@@ -51,10 +52,11 @@ export default function VisitorOperationsPage({ mode, canManage, guardName }: { 
 
   const visiblePasses = useMemo(() => passes
     .filter((pass) => !isDeliveries || (pass.passType ?? '').toUpperCase() === 'DELIVERY' || /delivery|parcel/i.test(pass.purpose ?? ''))
+    .filter((pass) => statusFilter === 'ALL' || pass.status === statusFilter)
     .filter((pass) => {
       const term = query.trim().toLowerCase();
       return !term || [pass.visitorName, pass.passCode, pass.flatNumber, pass.vehicleNumber, pass.purpose].some((value) => value?.toLowerCase().includes(term));
-    }), [isDeliveries, passes, query]);
+    }), [isDeliveries, passes, query, statusFilter]);
 
   async function createWalkIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
@@ -134,7 +136,13 @@ export default function VisitorOperationsPage({ mode, canManage, guardName }: { 
     <Card><CardContent className="space-y-4 p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="font-semibold">{mode === 'gate' ? 'Currently inside' : 'Today’s entries'} <span className="text-slate-500">({visiblePasses.length})</span></h2>
-        <Input className="sm:max-w-xs" aria-label="Search visitor entries" placeholder="Search name, pass, flat or vehicle" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <select aria-label="Filter visitor status" className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="ALL">All statuses</option>
+            {[...new Set(passes.map((pass) => pass.status))].sort().map((status) => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+          </select>
+          <Input className="sm:max-w-xs" aria-label="Search visitor entries" placeholder="Search name, pass, flat or vehicle" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
       </div>
       {loading ? <Spinner label="Loading visitor entries" /> : visiblePasses.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No matching entries.</p> : <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">

@@ -14,7 +14,7 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 
 ## Implemented routes
 
-- `/visitor-entry` — record a guest walk-in and review today's visitor entries.
+- `/visitor-entry` — record a guest walk-in and review today's visitor entries with text search and status filters.
 - `/gate-management` — list active visitors and check them out.
-- `/deliveries` — record delivery walk-ins and review delivery passes for today.
+- `/deliveries` — record delivery walk-ins and review delivery passes for today with text search and status filters.
 - `/parcels` — register parcels, list pending pickups and verify resident OTPs. The shared staff response excludes the stored pickup OTP.
