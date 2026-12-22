@@ -155,7 +155,7 @@ function TowerArrivals() {
     setLoaded(false);
     try {
       const query = prefix.trim() ? `?flatPrefix=${encodeURIComponent(prefix.trim())}` : '';
-      setVisitors(await api.get<TowerVisitor[]>(`/visitor-passes/awaiting-tower${query}`));
+      setVisitors(await api.get<TowerVisitor[]>(`/visitors/awaiting-tower${query}`));
       setLoaded(true);
     } catch (cause) {
       setError(message(cause, 'Could not load visitors awaiting tower arrival.'));
@@ -171,7 +171,7 @@ function TowerArrivals() {
     setError('');
     setNotice('');
     try {
-      await api.put(`/visitor-passes/${visitor.id}/tower-arrival`, {});
+      await api.put(`/visitors/${visitor.id}/tower-arrival`, {});
       setVisitors((current) => current.filter((item) => item.id !== visitor.id));
       setNotice(`${visitor.visitorName} confirmed at the tower.`);
     } catch (cause) {

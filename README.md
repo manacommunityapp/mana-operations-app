@@ -24,6 +24,8 @@ Handover access requires the Visitors module, Manage Gate permission, a selected
 
 Run `npm run test:handovers` using Node 24 or newer for the handover contract tests, then `npm run build` for TypeScript checking and the production bundle.
 
+Local blocker fixes: Tower Arrivals now calls the controller's `/api/visitors/awaiting-tower` and `/api/visitors/{id}/tower-arrival` paths. Parcel Desk blocks receive/collection during failed loading, discards obsolete reads, serializes mutations and shows a retry state rather than an empty pending list. Its registration message does not claim a notification was sent when no resident recipient was supplied. Current-backend isolated checks verify the canonical parcel table, guard access, incorrect/correct pickup codes and cross-community denial. Handover acknowledgment also requires the backend transaction/entity-graph fix on `codex/handover-transaction-fix`.
+
 - `/group-arrivals` — look up an invitation by code and check in individual guests. Requires Manage Gate; the backend verifies active invitation, event date and community.
 - `/tower-arrivals` — list visitors awaiting a tower arrival, filter by flat prefix and confirm arrival. Requires Manage Gate.
 - `/amenity-gate` — list today's active bookings, look up a booking by number and check in/out based on server eligibility. Requires Manage Gate or Manage Resources. The backend derives community scope and enforces booking status, time and payment eligibility.
