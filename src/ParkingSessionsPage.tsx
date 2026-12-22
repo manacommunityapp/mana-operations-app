@@ -18,12 +18,12 @@ function displayTime(value: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export default function ParkingSessionsPage({ allowed, communityId }: { allowed: boolean; communityId?: number }) {
-  if (!allowed || !communityId) return <Card><CardContent className="p-6"><PageHeader title="Parking sessions" description="A community staff role and active community are required." /></CardContent></Card>;
-  return <ParkingRegister key={communityId} communityId={communityId} />;
+export default function ParkingSessionsPage({ allowed, canManage, communityId }: { allowed: boolean; canManage: boolean; communityId?: number }) {
+  if (!allowed || !communityId) return <Card><CardContent className="p-6"><PageHeader title="Parking sessions" description="The Parking module, View Parking permission and a community staff role are required." /></CardContent></Card>;
+  return <ParkingRegister key={communityId} communityId={communityId} canManage={canManage} />;
 }
 
-function ParkingRegister({ communityId }: { communityId: number }) {
+function ParkingRegister({ communityId, canManage }: { communityId: number; canManage: boolean }) {
   const [rows, setRows] = useState<ParkingSession[]>([]);
   const [vehicle, setVehicle] = useState('');
   const [kind, setKind] = useState<SessionKind>('VISITOR');
@@ -52,7 +52,7 @@ function ParkingRegister({ communityId }: { communityId: number }) {
   async function checkIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalized = vehicle.toUpperCase().replace(/\s+/g, '');
-    if (!normalized || normalized.length > 30 || busy || loading || loadError) return;
+    if (!canManage || !normalized || normalized.length > 30 || busy || loading || loadError) return;
     setActionError(''); setNotice('');
     if (rows.some((row) => row.vehicleNumber === normalized)) {
       setActionError('This vehicle is already in the active register. Review its current session.');
@@ -73,7 +73,7 @@ function ParkingRegister({ communityId }: { communityId: number }) {
   }
 
   async function checkOut(session: ParkingSession) {
-    if (busy || loading || loadError || !window.confirm('Record departure for ' + session.vehicleNumber + '?')) return;
+    if (!canManage || busy || loading || loadError || !window.confirm('Record departure for ' + session.vehicleNumber + '?')) return;
     setBusy(true); setActionError(''); setNotice('');
     try {
       await api.post('/parking/sessions/' + session.id + '/check-out', undefined, { params: { communityId } });
@@ -94,14 +94,14 @@ function ParkingRegister({ communityId }: { communityId: number }) {
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {loadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{loadError}</p>}
     {actionError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{actionError}</p>}
-    <Card><CardContent className="space-y-3 p-5">
+    {canManage && <Card><CardContent className="space-y-3 p-5">
       <h2 className="font-semibold">Record parking entry</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={checkIn}>
         <label className="min-w-44 flex-1 space-y-1 text-sm">Vehicle number<Input required maxLength={30} value={vehicle} disabled={busy} onChange={(event) => setVehicle(event.target.value.toUpperCase())} /></label>
         <label className="space-y-1 text-sm">Session type<select className="block h-10 rounded-lg border border-slate-300 bg-white px-3" value={kind} disabled={busy} onChange={(event) => setKind(event.target.value as SessionKind)}>{kinds.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
         <Button type="submit" disabled={busy || loading || Boolean(loadError) || !vehicle.trim()}>{busy ? 'Working…' : 'Record entry'}</Button>
       </form>
-    </CardContent></Card>
+    </CardContent></Card>}
     {loading ? <Spinner label="Loading active parking sessions" /> : !loadError && <>
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Active sessions" value={rows.length} />
@@ -117,7 +117,7 @@ function ParkingRegister({ communityId }: { communityId: number }) {
         <h2 className="font-semibold">Active vehicles ({filtered.length})</h2>
         {filtered.length === 0 ? <p className="text-sm text-slate-500">No matching parking sessions.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
           <thead className="border-b text-slate-500"><tr><th className="p-2">Vehicle</th><th className="p-2">Type</th><th className="p-2">Entry</th><th className="p-2">Slot ID</th><th className="p-2">Status</th><th className="p-2" /></tr></thead>
-          <tbody>{filtered.map((session) => <tr key={session.id} className="border-b last:border-b-0"><td className="whitespace-nowrap p-2 font-medium">{session.vehicleNumber}</td><td className="p-2">{session.sessionType}</td><td className="whitespace-nowrap p-2">{displayTime(session.entryTime)}</td><td className="p-2">{session.slotId ?? '—'}</td><td className="p-2"><Badge variant={session.overstayFlag ? 'warning' : 'success'}>{session.overstayFlag ? 'Overstay' : 'Active'}</Badge></td><td className="p-2"><Button size="sm" variant="outline" disabled={busy} onClick={() => void checkOut(session)}>Record departure</Button></td></tr>)}</tbody>
+          <tbody>{filtered.map((session) => <tr key={session.id} className="border-b last:border-b-0"><td className="whitespace-nowrap p-2 font-medium">{session.vehicleNumber}</td><td className="p-2">{session.sessionType}</td><td className="whitespace-nowrap p-2">{displayTime(session.entryTime)}</td><td className="p-2">{session.slotId ?? '—'}</td><td className="p-2"><Badge variant={session.overstayFlag ? 'warning' : 'success'}>{session.overstayFlag ? 'Overstay' : 'Active'}</Badge></td><td className="p-2">{canManage && <Button size="sm" variant="outline" disabled={busy} onClick={() => void checkOut(session)}>Record departure</Button>}</td></tr>)}</tbody>
         </table></div>}
       </CardContent></Card>
     </>}
