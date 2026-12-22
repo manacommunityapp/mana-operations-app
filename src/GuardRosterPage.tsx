@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, CardContent, Input, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, DateField, Input, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 type Shift = {
@@ -119,7 +119,7 @@ function Roster({ canManage }: { canManage: boolean }) {
       {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={schedule}>
         <label className="space-y-1 text-sm">Active guard<select required className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3" value={guardId} disabled={saving} onChange={(event) => { setGuardId(event.target.value); setGate(guards.find((guard) => String(guard.id) === event.target.value)?.assignedGate ?? ''); }}><option value="">Choose guard</option>{guards.map((guard) => <option key={guard.id} value={guard.id}>{guard.fullName}</option>)}</select></label>
-        <label className="space-y-1 text-sm">Shift date<Input type="date" required value={date} min={bounds.from} max={bounds.to} disabled={saving} onChange={(event) => setDate(event.target.value)} /></label>
+        <DateField label="Shift date" required value={date} min={bounds.from} max={bounds.to} disabled={saving} onChange={(event) => setDate(event.target.value)} />
         <label className="space-y-1 text-sm">Assigned gate<Input value={gate} onChange={(event) => setGate(event.target.value)} disabled={saving} /></label>
         <label className="space-y-1 text-sm">Start time<Input type="time" required value={startTime} disabled={saving} onChange={(event) => setStartTime(event.target.value)} /></label>
         <label className="space-y-1 text-sm">End time<Input type="time" required value={endTime} disabled={saving} onChange={(event) => setEndTime(event.target.value)} /></label>
