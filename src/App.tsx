@@ -10,6 +10,7 @@ import ShiftHandoverPage from './ShiftHandoverPage';
 import { AmenityGatePage, GroupArrivalsPage, TowerArrivalsPage } from './GateDeskPages';
 import { MaterialPassesPage, UtilityVehiclesPage } from './GateRegisterPages';
 import HousekeepingPage from './HousekeepingPage';
+import GuardRosterPage from './GuardRosterPage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -30,6 +31,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'material-passes', label: 'Material Passes', href: '/material-passes' },
   { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
   { id: 'housekeeping', label: 'Housekeeping Tasks', href: '/housekeeping' },
+  { id: 'guard-roster', label: 'Guard Roster', href: '/guard-roster' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
@@ -42,6 +44,8 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const canDecidePass = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'SECURITY_HEAD']);
   const canManageRegisters = canDecidePass || (Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SECURITY', 'SECURITY_STAFF', 'SECURITY_GUARD', 'GUARD']));
   const canViewHousekeeping = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN', 'STAFF', 'MANAGER']);
+  const canViewRoster = Boolean(user.communityId) && (user.permissions?.includes('View Guards') ?? false);
+  const canManageRoster = canViewRoster && (user.permissions?.includes('Manage Guards') ?? false);
   const activeItemId = navGroups.flatMap((group) => group.items).find((item) => item.href === pathname)?.id ?? 'overview';
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
@@ -59,7 +63,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />

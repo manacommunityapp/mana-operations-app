@@ -26,3 +26,5 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 - `/utility-vehicles` — record utility vehicle arrivals and departures, list vehicles inside and view date-filtered visit history. Requires a community staff role.
 - `/material-passes` — lookup and clear goods movement passes, and approve or reject pending requests with an office manager role. The backend checks each pass against the authenticated community and status.
 - `/housekeeping` — authorised community staff can view active housekeeping tasks, assignments, checklists and escalations with search and status filtering. Staff-specific task assignment and completion need a verified staff identity and lifecycle contract.
+
+- `/guard-roster` — monthly community duty schedule with guard, gate, date and status filters. Requires View Guards; Manage Guards also enables scheduling active guards through the tenant-scoped shift endpoint. Attendance and payroll remain in their established verification workflows.
