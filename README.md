@@ -18,7 +18,13 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 - `/gate-management` — list active visitors and check them out.
 - `/deliveries` — record delivery walk-ins and review delivery passes for today with text search and status filters.
 - `/parcels` — register parcels, list pending pickups and verify resident OTPs. The shared staff response excludes the stored pickup OTP.
-- `/handovers` — create community-scoped shift handovers, list today’s handovers and acknowledge each unresolved item before completing a handover.
+- `/handovers` — record shift notes and up to 50 categorized items with priorities and resolved status; list today’s handovers or history with search/status filters. `/handovers?view=history` opens history directly and supports browser Back/Forward. Every unresolved item must be explicitly received before acknowledgment. Refresh clears receipt selections so they must be confirmed against the latest records. Requests are cancelled when the view or community changes, and the form is disabled when handovers cannot be loaded.
+
+Handover access requires the Visitors module, Manage Gate permission, a selected community, and one of the backend community staff roles. Deploy the backend staff-role restriction (`fc4a2abb` in `mana-community-service`) before enabling this workflow; the frontend gate does not replace backend authorization. The API derives community scope from the authenticated session. History uses the existing `/api/guard/handovers/history` endpoint, which returns an unpaginated list; search and status filters operate on that returned list.
+
+Run `npm run test:handovers` using Node 24 or newer for the handover contract tests, then `npm run build` for TypeScript checking and the production bundle.
+
+Local blocker fixes: Tower Arrivals now calls the controller's `/api/visitors/awaiting-tower` and `/api/visitors/{id}/tower-arrival` paths. Parcel Desk blocks receive/collection during failed loading, discards obsolete reads, serializes mutations and shows a retry state rather than an empty pending list. Its registration message does not claim a notification was sent when no resident recipient was supplied. Current-backend isolated checks verify the canonical parcel table, guard access, incorrect/correct pickup codes and cross-community denial. Handover acknowledgment also requires the backend transaction/entity-graph fix on `codex/handover-transaction-fix`.
 
 - `/group-arrivals` — look up an invitation by code and check in individual guests. Requires Manage Gate; the backend verifies active invitation, event date and community.
 - `/tower-arrivals` — list visitors awaiting a tower arrival, filter by flat prefix and confirm arrival. Requires Manage Gate.

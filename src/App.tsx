@@ -80,7 +80,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
     parcels: canUseParcels,
     'utility-vehicles': visitorsEnabled && canManageRegisters,
     'material-passes': visitorsEnabled && canManageRegisters,
-    handovers: canManageGate,
+    handovers: canManageGate && canManageRegisters,
     housekeeping: canViewHousekeeping,
     'guard-roster': canViewRoster,
     'parking-sessions': canViewParking,
@@ -107,7 +107,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={workspaceNavigation}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={canManageGate} /> : activeItemId === 'overview' ? <>
+        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />

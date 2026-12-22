@@ -3,7 +3,8 @@
     "type-check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:handovers": "node --test scripts/handovers.test.mjs"
   },
   "name": "@manacommunityapp/operations-app",
   "devDependencies": {
