@@ -31,7 +31,7 @@ function statusLabel(status: string) {
 }
 
 export default function GuardRosterPage({ allowed, canManage }: { allowed: boolean; canManage: boolean }) {
-  if (!allowed) return <Card><CardContent className="p-6"><PageHeader title="Guard roster" description="Your account needs View Guards permission and an active community." /></CardContent></Card>;
+  if (!allowed) return <Card><CardContent className="p-6"><PageHeader title="Guard roster" description="The Guards module, View Guards permission and an active community are required." /></CardContent></Card>;
   return <Roster canManage={canManage} />;
 }
 
