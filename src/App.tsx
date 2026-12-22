@@ -11,6 +11,7 @@ import { AmenityGatePage, GroupArrivalsPage, TowerArrivalsPage } from './GateDes
 import { MaterialPassesPage, UtilityVehiclesPage } from './GateRegisterPages';
 import HousekeepingPage from './HousekeepingPage';
 import GuardRosterPage from './GuardRosterPage';
+import ParkingSessionsPage from './ParkingSessionsPage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -32,6 +33,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'handovers', label: 'Shift Handover', href: '/handovers' },
   { id: 'housekeeping', label: 'Housekeeping Tasks', href: '/housekeeping' },
   { id: 'guard-roster', label: 'Guard Roster', href: '/guard-roster' },
+  { id: 'parking-sessions', label: 'Parking Sessions', href: '/parking-sessions' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
@@ -63,7 +65,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         navGroups={navGroups}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canManageRegisters} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />

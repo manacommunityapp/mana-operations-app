@@ -28,3 +28,5 @@ The shell restores the cookie-backed Mana session, supports sign-in/sign-out, an
 - `/housekeeping` — authorised community staff can view active housekeeping tasks, assignments, checklists and escalations with search and status filtering. Staff-specific task assignment and completion need a verified staff identity and lifecycle contract.
 
 - `/guard-roster` — monthly community duty schedule with guard, gate, date and status filters. Requires View Guards; Manage Guards also enables scheduling active guards through the tenant-scoped shift endpoint. Attendance and payroll remain in their established verification workflows.
+
+- `/parking-sessions` — community staff can record parking entries and departures and review active parking sessions by vehicle, type and overstay. Requires the tenant-scoped parking backend update and successful summary loading before write controls become available.
