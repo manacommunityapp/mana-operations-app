@@ -39,10 +39,19 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
 
+function moduleEnabled(user: StoredUser, modules: string[]) {
+  return evaluatePortalAccess(portalId, user, {
+    portal: portalId, description: 'Operations module', requireCommunity: true,
+    allowAnyAuthenticated: true, anyModules: modules, allowSuperAdmin: false,
+  }).allowed;
+}
+
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
   const pathname = window.location.pathname;
-  const canManageGate = user.permissions?.includes('Manage Gate') ?? false;
-  const canManageAmenity = canManageGate || (user.permissions?.includes('Manage Resources') ?? false);
+  const gatePermission = user.permissions?.includes('Manage Gate') ?? false;
+  const visitorsEnabled = moduleEnabled(user, ['VISITORS']);
+  const canManageGate = gatePermission && visitorsEnabled;
+  const canManageAmenity = moduleEnabled(user, ['BOOKINGS', 'AMENITY_MGMT', 'FACILITIES']) && (gatePermission || (user.permissions?.includes('Manage Resources') ?? false));
   const canDecidePass = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SUPER_ADMIN', 'ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'SECURITY_HEAD']);
   const canManageRegisters = canDecidePass || (Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['SECURITY', 'SECURITY_STAFF', 'SECURITY_GUARD', 'GUARD']));
   const canViewHousekeeping = Boolean(user.communityId) && hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN', 'STAFF', 'MANAGER']);
@@ -58,6 +67,30 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   const canManageParking = canViewParking && (isPlatformAdmin || (user.permissions?.includes('Manage Parking') ?? false));
   const canManageRoster = canViewRoster && (isPlatformAdmin || (user.permissions?.includes('Manage Guards') ?? false));
   const activeItemId = navGroups.flatMap((group) => group.items).find((item) => item.href === pathname)?.id ?? 'overview';
+  const canUseParcels = visitorsEnabled &&
+    hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN', 'GUARD', 'SECURITY', 'STAFF']) &&
+    (isPlatformAdmin || (user.permissions?.some((permission) => ['View Visitors', 'View Admin'].includes(permission)) ?? false));
+  const available: Record<string, boolean> = {
+    'visitor-entry': canManageGate,
+    'gate-management': canManageGate,
+    deliveries: canManageGate,
+    'group-arrivals': canManageGate,
+    'tower-arrivals': canManageGate,
+    'amenity-gate': canManageAmenity,
+    parcels: canUseParcels,
+    'utility-vehicles': visitorsEnabled && canManageRegisters,
+    'material-passes': visitorsEnabled && canManageRegisters,
+    handovers: canManageGate,
+    housekeeping: canViewHousekeeping,
+    'guard-roster': canViewRoster,
+    'parking-sessions': canViewParking,
+    'staff-tasks': false,
+  };
+  const workspaceNavigation = navGroups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({ ...item, disabled: item.disabled || available[item.id] === false })),
+  }));
+  const deniedFeature = available[activeItemId] === false;
   const mode = activeItemId === 'gate-management' ? 'gate' : activeItemId === 'deliveries' ? 'deliveries' : 'entry';
   return (
     <PortalAccessProvider
@@ -71,22 +104,22 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         brand={<span className="font-bold text-emerald-700">Mana</span>}
         portalName={portalName}
         activeItemId={activeItemId}
-        navGroups={navGroups}
+        navGroups={workspaceNavigation}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={user.permissions?.includes('Manage Gate') ?? false} /> : activeItemId === 'overview' ? <>
+        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage canManage={canManageGate} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
             <StatCard label="Workspace" value={workspaceLabel} />
             <StatCard label="Authentication" value="Verified session" />
-            <StatCard label="Visitor workflows" value="Available" />
+            <StatCard label="Visitor workflows" value={canManageGate ? 'Available' : 'Unavailable'} />
           </div>
           <Card className="mt-6"><CardContent className="space-y-2 p-6">
             <h2 className="font-semibold">Operations workspace</h2>
             <p className="text-sm text-slate-600">Visitor entry, gate status, and delivery check-in/out use the shared backend and its community-scoped permissions.</p>
           </CardContent></Card>
-        </> : activeItemId === 'parcels' ? <ParcelDeskPage /> : <VisitorOperationsPage mode={mode} canManage={user.permissions?.includes('Manage Gate') ?? false} guardName={user.fullName || user.name || user.email || 'Gate staff'} />}
+        </> : activeItemId === 'parcels' ? <ParcelDeskPage /> : <VisitorOperationsPage mode={mode} canManage={canManageGate} guardName={user.fullName || user.name || user.email || 'Gate staff'} />}
       </AppShell>
     </PortalAccessProvider>
   );
