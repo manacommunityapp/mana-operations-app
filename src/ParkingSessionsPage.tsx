@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, CardContent, Input, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const kinds = ['RESIDENT', 'VISITOR', 'DELIVERY', 'STAFF'] as const;
@@ -91,9 +91,9 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
 
   return <div className="space-y-5">
     <PageHeader title="Parking sessions" description="Record arrivals and departures and review vehicles currently parked in your community." actions={<Button variant="outline" disabled={busy || loading} onClick={() => void refresh()}>Refresh</Button>} />
-    {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    {loadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{loadError}</p>}
-    {actionError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{actionError}</p>}
+    {notice && <NotificationBanner variant="success">{notice}</NotificationBanner>}
+    {loadError && <NotificationBanner variant="error">{loadError}</NotificationBanner>}
+    {actionError && <NotificationBanner variant="error">{actionError}</NotificationBanner>}
     {canManage && <Card><CardContent className="space-y-3 p-5">
       <h2 className="font-semibold">Record parking entry</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={checkIn}>
