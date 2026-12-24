@@ -7,23 +7,10 @@ import {
   lastAnalyticsDays,
 } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { resolveOperationsAnalyticsLink } from './lib/analyticsLinks';
 
 const analyticsApi = createAnalyticsHubApi(api);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-const OPERATIONS_LINK_MAP: Record<string, string> = {
-  '/visitors': '/visitor-entry',
-  '/gate/operations': '/gate-management',
-  '/parcels': '/parcels',
-  '/guards': '/guard-roster',
-  '/guard/handover': '/handovers',
-  '/parking': '/parking-sessions',
-};
-
-function resolveOperationsAnalyticsLink(backendLink: string | null): string | null {
-  if (!backendLink) return null;
-  return OPERATIONS_LINK_MAP[backendLink] ?? null;
-}
 
 function parseAnalyticsLocation(locationHref: string): {
   moduleKey?: string;
