@@ -4,6 +4,7 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",
+    "test:analytics": "node --experimental-strip-types --test tests/analytics-links.test.ts",
     "test:handovers": "node --test scripts/handovers.test.mjs"
   },
   "name": "@manacommunityapp/operations-app",
@@ -21,11 +22,11 @@
   "private": true,
   "dependencies": {
     "react-dom": "^19.2.5",
-    "@manacommunityapp/types": "^0.1.0",
-    "@manacommunityapp/api-sdk": "^0.1.4",
+    "@manacommunityapp/types": "^0.1.1",
+    "@manacommunityapp/api-sdk": "^0.1.5",
     "@manacommunityapp/config": "^0.1.0",
     "react": "^19.2.5",
-    "@manacommunityapp/ui-kit": "^0.1.1",
+    "@manacommunityapp/ui-kit": "^0.1.2",
     "@manacommunityapp/auth-sdk": "^0.1.2"
   }
 }
