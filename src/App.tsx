@@ -12,6 +12,7 @@ import { MaterialPassesPage, UtilityVehiclesPage } from './GateRegisterPages';
 import HousekeepingPage from './HousekeepingPage';
 import GuardRosterPage from './GuardRosterPage';
 import ParkingSessionsPage from './ParkingSessionsPage';
+import OperationsAnalyticsPage from './AnalyticsPage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -34,6 +35,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'housekeeping', label: 'Housekeeping Tasks', href: '/housekeeping' },
   { id: 'guard-roster', label: 'Guard Roster', href: '/guard-roster' },
   { id: 'parking-sessions', label: 'Parking Sessions', href: '/parking-sessions' },
+  { id: 'analytics', label: 'Analytics', href: '/analytics' },
   { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
@@ -47,7 +49,20 @@ function moduleEnabled(user: StoredUser, modules: string[]) {
 }
 
 function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): void; busy: boolean }) {
-  const pathname = window.location.pathname;
+  const [locationHref, setLocationHref] = useState(() => `${window.location.pathname}${window.location.search}`);
+  useEffect(() => {
+    const sync = () => setLocationHref(`${window.location.pathname}${window.location.search}`);
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const navigateTo = (href: string, replace = false) => {
+    if (`${window.location.pathname}${window.location.search}` !== href) {
+      if (replace) window.history.replaceState(null, '', href);
+      else window.history.pushState(null, '', href);
+    }
+    setLocationHref(href);
+  };
+  const pathname = new URL(locationHref, 'http://localhost').pathname;
   const gatePermission = user.permissions?.includes('Manage Gate') ?? false;
   const visitorsEnabled = moduleEnabled(user, ['VISITORS']);
   const canManageGate = gatePermission && visitorsEnabled;
@@ -66,7 +81,10 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
   }).allowed;
   const canManageParking = canViewParking && (isPlatformAdmin || (user.permissions?.includes('Manage Parking') ?? false));
   const canManageRoster = canViewRoster && (isPlatformAdmin || (user.permissions?.includes('Manage Guards') ?? false));
-  const activeItemId = navGroups.flatMap((group) => group.items).find((item) => item.href === pathname)?.id ?? 'overview';
+  const isAnalyticsRoute = pathname === '/analytics' || pathname.startsWith('/analytics/');
+  const activeItemId = isAnalyticsRoute
+    ? 'analytics'
+    : (navGroups.flatMap((group) => group.items).find((item) => item.href === pathname)?.id ?? 'overview');
   const canUseParcels = visitorsEnabled &&
     hasAnyRole(user.role, user.roles, ['ADMIN', 'SUPER_ADMIN', 'COMMUNITY_ADMIN', 'ESTATE_MANAGER', 'FACILITY_MANAGER', 'FACILITY_ADMIN', 'GUARD', 'SECURITY', 'STAFF']) &&
     (isPlatformAdmin || (user.permissions?.some((permission) => ['View Visitors', 'View Admin'].includes(permission)) ?? false));
@@ -105,9 +123,10 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         portalName={portalName}
         activeItemId={activeItemId}
         navGroups={workspaceNavigation}
+        onNavigate={(item) => { if (item.href && !item.disabled) navigateTo(item.href); }}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
+        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'analytics' ? <OperationsAnalyticsPage key={user.communityId} locationHref={locationHref} onNavigate={navigateTo} /> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
