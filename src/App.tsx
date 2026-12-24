@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
@@ -13,6 +13,7 @@ import HousekeepingPage from './HousekeepingPage';
 import GuardRosterPage from './GuardRosterPage';
 import ParkingSessionsPage from './ParkingSessionsPage';
 import OperationsAnalyticsPage from './AnalyticsPage';
+import WorkforcePage from './WorkforcePage';
 import './index.css';
 
 const portalName = 'Mana Operations';
@@ -20,7 +21,7 @@ const portalId = 'operations' as const;
 const workspaceLabel = 'operations workspace';
 const auth = createAuthApi(api);
 const accessRule = getPortalAccessRule(portalId);
-const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
+const navGroups: readonly AppShellNavGroup[] = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
   { id: 'visitor-entry', label: 'Visitor Entry', href: '/visitor-entry' },
   { id: 'gate-management', label: 'Gate Management', href: '/gate-management' },
@@ -36,7 +37,7 @@ const navGroups = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'guard-roster', label: 'Guard Roster', href: '/guard-roster' },
   { id: 'parking-sessions', label: 'Parking Sessions', href: '/parking-sessions' },
   { id: 'analytics', label: 'Analytics', href: '/analytics' },
-  { id: 'staff-tasks', label: 'Staff Tasks', disabled: true },
+  { id: 'staff-tasks', label: 'Staff & Workforce', href: '/workforce' },
 ] }];
 type Session = { status: 'loading' } | { status: 'signed-out' } | { status: 'ready'; user: StoredUser } | { status: 'error'; message: string };
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : 'Something went wrong. Please try again.'; }
@@ -102,7 +103,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
     housekeeping: canViewHousekeeping,
     'guard-roster': canViewRoster,
     'parking-sessions': canViewParking,
-    'staff-tasks': false,
+    'staff-tasks': canViewHousekeeping,
   };
   const workspaceNavigation = navGroups.map((group) => ({
     ...group,
@@ -126,7 +127,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
         onNavigate={(item) => { if (item.href && !item.disabled) navigateTo(item.href); }}
         headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
       >
-        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'analytics' ? <OperationsAnalyticsPage key={user.communityId} locationHref={locationHref} onNavigate={navigateTo} /> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
+        {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'staff-tasks' ? <WorkforcePage key={user.communityId} /> : activeItemId === 'analytics' ? <OperationsAnalyticsPage key={user.communityId} locationHref={locationHref} onNavigate={navigateTo} /> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Account" value={user.fullName || user.email || user.userId} />
