@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createEcosystemApi } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createEcosystemApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
 import type { AnprGateSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
+const automationApi = createAutomationApi();
 
 interface WatchlistEntry {
   id: number;
@@ -37,6 +38,8 @@ export default function OperationsSecurityExtensionsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [aiDispatchNote, setAiDispatchNote] = useState('');
+  const [sosTrust, setSosTrust] = useState<AutomationTrustCheckDecision | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -137,8 +140,28 @@ export default function OperationsSecurityExtensionsPage() {
                 <option value="SECURITY">Security Breach</option>
               </select>
               <Input placeholder="Incident location" value={sosLocation} onChange={(e) => setSosLocation(e.target.value)} />
-              <Button type="submit" size="sm" disabled={busy}>Trigger SOS</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void (async () => {
+                  setBusy(true);
+                  try {
+                    const res = await automationApi.triggerWorkflow(
+                      'safety-emergency-sos-and-incident-dispatcher',
+                      { emergencyType: sosType, location: sosLocation.trim() || 'Main Gate' },
+                      (input) => ({ priority: 'CRITICAL', checklist: `Alert QRT & gate marshal at ${input.location} for ${input.emergencyType}.` }),
+                    );
+                    setAiDispatchNote(`${res.data.priority}: ${res.data.checklist}`);
+                    setSosTrust(automationApi.evaluateTrustCheck({ actionKey: 'sos-dispatch', summary: `SOS ${sosType}`, broadcastsToCommunity: true }));
+                  } finally { setBusy(false); }
+                })()}>AI SOS Triage</Button>
+                <Button type="submit" size="sm" disabled={busy}>Trigger SOS</Button>
+              </div>
             </form>
+            {aiDispatchNote ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1">
+                <div className="flex items-center gap-2 font-semibold"><span>AI Incident Plan</span>{sosTrust ? <Badge variant="warning">{sosTrust.riskLevel} RISK</Badge> : null}</div>
+                <p>{aiDispatchNote}</p>
+              </div>
+            ) : null}
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-5">
