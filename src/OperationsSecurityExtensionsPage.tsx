@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi, createEcosystemApi, type AutomationTrustCheckDecision } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createEcosystemApi, type AutomationTrustCheckDecision, type SosEmergencyType } from '@manacommunityapp/api-sdk';
 import type { AnprGateSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
@@ -23,13 +23,19 @@ interface AccessCardItem {
   status?: string;
 }
 
+const UNAVAILABLE = 'Unavailable';
+
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : 'Please try again.');
+
 export default function OperationsSecurityExtensionsPage() {
-  const [turnstileStatus, setTurnstileStatus] = useState('ONLINE');
-  const [anpr, setAnpr] = useState<AnprGateSummary>({});
-  const [childPending, setChildPending] = useState(0);
-  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
-  const [cards, setCards] = useState<AccessCardItem[]>([]);
-  const [sosType, setSosType] = useState('MEDICAL');
+  // null means the reading could not be loaded; it must never look like a healthy value.
+  const [faceVerifier, setFaceVerifier] = useState<string | null>(null);
+  const [anpr, setAnpr] = useState<AnprGateSummary | null>(null);
+  const [childPending, setChildPending] = useState<number | null>(null);
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[] | null>(null);
+  const [cards, setCards] = useState<AccessCardItem[] | null>(null);
+  const [error, setError] = useState('');
+  const [sosType, setSosType] = useState<SosEmergencyType>('MEDICAL');
   const [sosLocation, setSosLocation] = useState('');
   const [watchName, setWatchName] = useState('');
   const [watchReason, setWatchReason] = useState('');
@@ -43,33 +49,35 @@ export default function OperationsSecurityExtensionsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [ts, an, ch, wl, cr] = await Promise.all([
-        eco.getTurnstileStatus().catch(() => ({ status: 'ONLINE' })),
-        eco.getAnprSummary().catch(() => ({})),
-        eco.getChildExitDashboard().catch(() => ({ pendingCount: 0 })),
-        api.get<WatchlistEntry[]>('/security/watchlist').catch(() => []),
-        api.get<AccessCardItem[]>('/access/cards').catch(() => []),
-      ]);
-      setTurnstileStatus(ts?.status || 'ONLINE');
-      setAnpr(an || {});
-      setChildPending(Number(ch?.pendingCount ?? 0));
-      setWatchlist(Array.isArray(wl) ? wl : []);
-      setCards(Array.isArray(cr) ? cr : []);
-    } finally {
-      setLoading(false);
-    }
+    const [verifier, gates, exits, flagged, issued] = await Promise.all([
+      eco.getTurnstileStatus().then((v) => (v.configured ? 'Configured' : 'Not configured')).catch(() => null),
+      eco.getAnprSummary().catch(() => null),
+      eco.getChildExitDashboard().then((d) => d.pendingRequests).catch(() => null),
+      api.get<WatchlistEntry[]>('/security/watchlist').catch(() => null),
+      api.get<AccessCardItem[]>('/access/cards').catch(() => null),
+    ]);
+    setFaceVerifier(verifier);
+    setAnpr(gates);
+    setChildPending(exits);
+    setWatchlist(flagged);
+    setCards(issued);
+    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
 
   async function raiseSos(event: FormEvent) {
     event.preventDefault();
+    if (!sosLocation.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
-      await eco.triggerSos({ emergencyType: sosType, location: sosLocation.trim() || 'Main Gate' });
+      await eco.triggerSos({ emergencyType: sosType, location: sosLocation.trim() });
+      setNotice(`Emergency SOS (${sosType}) raised for ${sosLocation.trim()}.`);
       setSosLocation('');
-      setNotice(`Emergency SOS (${sosType}) dispatched to response desk.`);
+    } catch (cause) {
+      setError(`SOS could not be confirmed. Alert the response team directly now. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -79,6 +87,8 @@ export default function OperationsSecurityExtensionsPage() {
     event.preventDefault();
     if (!watchName.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
       await api.post('/security/watchlist', {
         name: watchName.trim(),
@@ -89,6 +99,8 @@ export default function OperationsSecurityExtensionsPage() {
       setWatchReason('');
       setNotice('Watchlist entry added.');
       await load();
+    } catch (cause) {
+      setError(`Could not add the watchlist entry. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -98,6 +110,8 @@ export default function OperationsSecurityExtensionsPage() {
     event.preventDefault();
     if (!cardNo.trim() || !cardFlat.trim()) return;
     setBusy(true);
+    setNotice('');
+    setError('');
     try {
       await api.post('/access/cards', {
         cardNumber: cardNo.trim(),
@@ -108,6 +122,8 @@ export default function OperationsSecurityExtensionsPage() {
       setCardFlat('');
       setNotice('RFID access card issued.');
       await load();
+    } catch (cause) {
+      setError(`Could not issue the access card. ${errorText(cause)}`);
     } finally {
       setBusy(false);
     }
@@ -117,16 +133,17 @@ export default function OperationsSecurityExtensionsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Turnstiles, ANPR & Safety Dispatch"
-        description="Biometric turnstile verification, ANPR telemetry, child exit approvals, security watchlist, RFID access cards, and SOS dispatch."
+        description="Turnstile face verifier, ANPR telemetry, child exit approvals, security watchlist, RFID access cards, and SOS dispatch."
         actions={<Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Refresh</Button>}
       />
+      {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Turnstile Status" value={turnstileStatus} />
-        <StatCard label="ANPR Events Today" value={String(anpr.totalEventsToday ?? 0)} />
-        <StatCard label="Watchlist Alerts" value={String(watchlist.length)} />
-        <StatCard label="Child Exit Pending" value={String(childPending)} />
+        <StatCard label="Turnstile Face Verifier" value={faceVerifier ?? UNAVAILABLE} />
+        <StatCard label="ANPR Events Today" value={String(anpr?.totalEventsToday ?? UNAVAILABLE)} />
+        <StatCard label="Watchlist Entries" value={String(watchlist?.length ?? UNAVAILABLE)} />
+        <StatCard label="Child Exit Pending" value={String(childPending ?? UNAVAILABLE)} />
       </div>
 
       {loading ? <Spinner label="Loading gate telemetry" /> : (
@@ -134,22 +151,26 @@ export default function OperationsSecurityExtensionsPage() {
           <Card className="lg:col-span-2"><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">Emergency SOS Dispatch</h2>
             <form className="grid gap-3 sm:grid-cols-3" onSubmit={raiseSos}>
-              <select className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={sosType} onChange={(e) => setSosType(e.target.value)}>
+              <select className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={sosType} onChange={(e) => setSosType(e.target.value as SosEmergencyType)}>
                 <option value="MEDICAL">Medical Emergency</option>
                 <option value="FIRE">Fire Alert</option>
-                <option value="SECURITY">Security Breach</option>
+                <option value="SECURITY_INTRUDER">Security Breach</option>
+                <option value="GAS_LEAK">Gas Leak</option>
+                <option value="LIFT_STUCK">Lift Stuck</option>
+                <option value="THEFT">Theft</option>
+                <option value="GENERAL_PANIC">Other Emergency</option>
               </select>
-              <Input placeholder="Incident location" value={sosLocation} onChange={(e) => setSosLocation(e.target.value)} />
+              <Input required placeholder="Incident location (required)" value={sosLocation} onChange={(e) => setSosLocation(e.target.value)} />
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void (async () => {
+                <Button type="button" variant="outline" size="sm" disabled={busy || !sosLocation.trim()} onClick={() => void (async () => {
                   setBusy(true);
                   try {
                     const res = await automationApi.triggerWorkflow(
                       'safety-emergency-sos-and-incident-dispatcher',
-                      { emergencyType: sosType, location: sosLocation.trim() || 'Main Gate' },
+                      { emergencyType: sosType, location: sosLocation.trim() },
                       (input) => ({ priority: 'CRITICAL', checklist: `Alert QRT & gate marshal at ${input.location} for ${input.emergencyType}.` }),
                     );
-                    setAiDispatchNote(`${res.data.priority}: ${res.data.checklist}`);
+                    setAiDispatchNote(`${res.data.priority}: ${res.data.checklist}${res.status === 'success' ? '' : ' (Standard checklist: AI triage is unavailable.)'} No SOS has been sent yet.`);
                     setSosTrust(automationApi.evaluateTrustCheck({ actionKey: 'sos-dispatch', summary: `SOS ${sosType}`, broadcastsToCommunity: true }));
                   } finally { setBusy(false); }
                 })()}>AI SOS Triage</Button>
@@ -158,20 +179,20 @@ export default function OperationsSecurityExtensionsPage() {
             </form>
             {aiDispatchNote ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1">
-                <div className="flex items-center gap-2 font-semibold"><span>AI Incident Plan</span>{sosTrust ? <Badge variant="warning">{sosTrust.riskLevel} RISK</Badge> : null}</div>
+                <div className="flex items-center gap-2 font-semibold"><span>Suggested Incident Plan</span>{sosTrust ? <Badge variant="warning">{sosTrust.riskLevel} RISK</Badge> : null}</div>
                 <p>{aiDispatchNote}</p>
               </div>
             ) : null}
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">Security Watchlist ({watchlist.length})</h2>
+            <h2 className="font-semibold">Security Watchlist ({watchlist?.length ?? UNAVAILABLE})</h2>
             <form className="grid gap-2 sm:grid-cols-3" onSubmit={addWatchlist}>
               <Input required placeholder="Subject name" value={watchName} onChange={(e) => setWatchName(e.target.value)} />
               <Input placeholder="Flag reason" value={watchReason} onChange={(e) => setWatchReason(e.target.value)} />
               <Button size="sm" type="submit" disabled={busy}>Flag subject</Button>
             </form>
-            {watchlist.map((w) => (
+            {watchlist?.map((w) => (
               <div key={w.id} className="flex items-center justify-between rounded border p-2.5 text-sm">
                 <span><strong>{w.name}</strong> · {w.reason || 'Flagged'}</span>
                 <Badge variant="warning">{w.status || 'ACTIVE'}</Badge>
@@ -180,13 +201,13 @@ export default function OperationsSecurityExtensionsPage() {
           </CardContent></Card>
 
           <Card><CardContent className="space-y-3 p-5">
-            <h2 className="font-semibold">RFID Access Cards ({cards.length})</h2>
+            <h2 className="font-semibold">RFID Access Cards ({cards?.length ?? UNAVAILABLE})</h2>
             <form className="grid gap-2 sm:grid-cols-3" onSubmit={issueAccessCard}>
               <Input required placeholder="Card # (e.g. RFID-901)" value={cardNo} onChange={(e) => setCardNo(e.target.value)} />
               <Input required placeholder="Flat (e.g. A-204)" value={cardFlat} onChange={(e) => setCardFlat(e.target.value)} />
               <Button size="sm" type="submit" disabled={busy}>Issue card</Button>
             </form>
-            {cards.map((c) => (
+            {cards?.map((c) => (
               <div key={c.id} className="flex items-center justify-between rounded border p-2.5 text-sm">
                 <span><strong>{c.cardNumber}</strong> · Flat {c.flatNo}</span>
                 <Badge variant="success">{c.status || 'ACTIVE'}</Badge>
