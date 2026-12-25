@@ -15,8 +15,8 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4(react@19.3.1)
       '@manacommunityapp/config':
-        specifier: ^0.1.6
-        version: 0.1.6(@tailwindcss/vite@4.3.5(vite@8.4.5(jiti@2.7.0)))(@vitejs/plugin-react@6.3.1(vite@8.4.5(jiti@2.7.0)))(vite@8.4.5(jiti@2.7.0))
+        specifier: ^0.1.2
+        version: 0.1.2(@tailwindcss/vite@4.3.5(vite@8.4.5(jiti@2.7.0)))(@vitejs/plugin-react@6.3.1(vite@8.4.5(jiti@2.7.0)))(vite@8.4.5(jiti@2.7.0))
       '@manacommunityapp/types':
         specifier: ^0.1.6
         version: 0.1.6
