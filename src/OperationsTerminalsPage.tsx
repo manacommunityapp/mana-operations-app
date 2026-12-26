@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useState } from 'react';
+import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { api } from './lib/api';
+
+const ext = createPortalModulesApi(api);
+type TermTab = 'intercom' | 'devices-lobby' | 'bus-crew';
+
+function textOf(row: PortalRecord, ...keys: string[]): string {
+  for (const key of keys) {
+    const v = row[key];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v);
+  }
+  return '-';
+}
+
+export default function OperationsTerminalsPage() {
+  const [tab, setTab] = useState<TermTab>('intercom');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
+
+  const [intercomDevices, setIntercomDevices] = useState<PortalRecord[]>([]);
+  const [intercomCalls, setIntercomCalls] = useState<PortalRecord[]>([]);
+  const [matrixResult, setMatrixResult] = useState<PortalRecord | null>(null);
+  const [communityDevices, setCommunityDevices] = useState<PortalRecord[]>([]);
+  const [displayFeed, setDisplayFeed] = useState<PortalRecord>({});
+  const [crewBuses, setCrewBuses] = useState<PortalRecord[]>([]);
+  const [selectedBus, setSelectedBus] = useState<PortalRecord | null>(null);
+
+  const [targetFlat, setTargetFlat] = useState('');
+  const [deviceLabel, setDeviceLabel] = useState('');
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await Promise.allSettled([
+        ext.listIntercomDevices(),
+        ext.listIntercomCalls(),
+        ext.listCommunityDevices(),
+        ext.getDeviceDisplayFeed(),
+        ext.listCrewBuses(),
+      ]);
+      if (res[0].status === 'fulfilled') setIntercomDevices(res[0].value);
+      if (res[1].status === 'fulfilled') setIntercomCalls(res[1].value);
+      if (res[2].status === 'fulfilled') setCommunityDevices(res[2].value);
+      if (res[3].status === 'fulfilled') setDisplayFeed(res[3].value);
+      if (res[4].status === 'fulfilled') setCrewBuses(res[4].value);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadAll(); }, [loadAll]);
+
+  async function runAction(msg: string, fn: () => Promise<unknown>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await fn();
+      setNotice({ variant: 'success', text: msg });
+      await loadAll();
+    } catch (err) {
+      setNotice({ variant: 'error', text: err instanceof Error ? err.message : 'Request failed' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Intercom Console, Lobby Terminals & Bus Crew Mode"
+        description="Place gate intercom calls & test push wakeup matrix, manage kiosk/lobby display terminals, and operate school bus crew trip boarding."
+      />
+
+      {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <StatCard label="Intercom Terminals" value={intercomDevices.length} helper={`Recent calls: ${intercomCalls.length}`} />
+        <StatCard label="Community Devices" value={communityDevices.length} />
+        <StatCard label="Lobby Notices" value={Array.isArray(displayFeed.notices) ? displayFeed.notices.length : 0} />
+        <StatCard label="Assigned Buses" value={crewBuses.length} />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant={tab === 'intercom' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('intercom')}>Intercom & Wakeup Matrix</Button>
+        <Button variant={tab === 'devices-lobby' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('devices-lobby')}>Kiosk & Lobby Displays</Button>
+        <Button variant={tab === 'bus-crew' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('bus-crew')}>Bus Crew Trip Mode</Button>
+      </div>
+
+      {loading ? <div className="grid min-h-40 place-items-center"><Spinner label="Loading field terminals" /></div> : null}
+
+      {!loading && tab === 'intercom' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Gate Intercom & Push Wakeup Matrix</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex gap-2">
+                <Input placeholder="Flat number (e.g. A-402)" value={targetFlat} onChange={(e) => setTargetFlat(e.target.value)} />
+                <Button disabled={busy || !targetFlat.trim()} onClick={() => void runAction('Intercom call initiated.', async () => {
+                  await ext.initiateIntercomCall({ flatNumber: targetFlat.trim(), callType: 'VISITOR_GATE' });
+                  setTargetFlat('');
+                })}>Call Flat</Button>
+              </div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('OEM wakeup probe completed.', async () => {
+                const res = await ext.evaluateOemWakeup({ oemVendor: 'XIAOMI_MIUI', appState: 'KILLED_APP', fcmHighPriority: true, fcmTtlSeconds: 15, oemAutostartWhitelisted: true });
+                setMatrixResult(res);
+              })}>Test OEM Wakeup Matrix</Button>
+              {matrixResult ? <pre className="rounded bg-slate-50 p-2 text-xs">{JSON.stringify(matrixResult, null, 2)}</pre> : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Intercom Terminals & Door Unlock</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {intercomDevices.map((d, idx) => (
+                <div key={String(d.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                  <span>{textOf(d, 'name', 'deviceName')}</span>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Unlock signal dispatched.', () => ext.unlockIntercomDevice(String(d.id ?? idx)))}>Unlock Gate</Button>
+                </div>
+              ))}
+              {intercomCalls.slice(0, 5).map((c, idx) => (
+                <div key={'call-' + String(c.id ?? idx)} className="flex items-center justify-between rounded-lg bg-slate-50 p-2 text-xs">
+                  <span>Flat {textOf(c, 'flatNumber', 'calleeName')}</span>
+                  <Badge>{textOf(c, 'status')}</Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {!loading && tab === 'devices-lobby' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Register Kiosk / Lobby Display Device</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Input placeholder="Device label (e.g. Tower A Lobby Screen)" value={deviceLabel} onChange={(e) => setDeviceLabel(e.target.value)} className="max-w-sm" />
+              <Button disabled={busy || !deviceLabel.trim()} onClick={() => void runAction('Device registered.', async () => {
+                await ext.registerCommunityDevice({ mode: 'LOBBY_DISPLAY', label: deviceLabel.trim() });
+                setDeviceLabel('');
+              })}>Register Terminal</Button>
+            </CardContent>
+          </Card>
+          <div className="grid gap-3 md:grid-cols-2">
+            {communityDevices.map((dev, idx) => {
+              const id = String(dev.id ?? idx);
+              return (
+                <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
+                  <div><p className="font-semibold">{textOf(dev, 'label', 'deviceName')}</p><p className="text-xs text-slate-500">{textOf(dev, 'mode', 'status')}</p></div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Device approved.', () => ext.approveCommunityDevice(id))}>Approve</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Block state updated.', () => ext.toggleCommunityDeviceBlocked(id, !Boolean(dev.blocked)))}>{dev.blocked ? 'Unblock' : 'Block'}</Button>
+                  </div>
+                </CardContent></Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!loading && tab === 'bus-crew' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Assigned Crew Buses</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {crewBuses.length === 0 ? <EmptyState title="No buses assigned to your crew account" description="Assigned school buses appear here." /> : crewBuses.map((bus, idx) => {
+                const bid = String(bus.id ?? idx);
+                return (
+                  <div key={bid} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                    <div><p className="font-semibold">{textOf(bus, 'busNumber')}</p><p className="text-xs text-slate-500">{textOf(bus, 'routeName', 'schoolName')}</p></div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={async () => setSelectedBus(await ext.getCrewBus(bid))}>Roster</Button>
+                      <Button size="sm" disabled={busy} onClick={() => void runAction('Morning trip started.', () => ext.startCrewTrip(bid, 'TO_SCHOOL'))}>Start Trip</Button>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Trip ended.', () => ext.endCrewTrip(bid))}>End</Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Student Manifest</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {!selectedBus || !Array.isArray(selectedBus.children) ? (
+                <EmptyState title="Select a bus roster" description="Click Roster next to a bus to mark students boarded or dropped." />
+              ) : (selectedBus.children as PortalRecord[]).map((kid, idx) => (
+                <div key={String(kid.id ?? idx)} className="flex items-center justify-between rounded-lg border p-2.5 text-sm">
+                  <span>{textOf(kid, 'name')} ({textOf(kid, 'status')})</span>
+                  <div className="flex gap-1.5">
+                    <Button size="sm" disabled={busy} onClick={() => void runAction('Marked ON BOARD.', () => ext.markCrewChild(String(selectedBus.id), String(kid.id), 'board'))}>Board</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Marked DROPPED.', () => ext.markCrewChild(String(selectedBus.id), String(kid.id), 'drop'))}>Drop</Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
