@@ -9,5 +9,11 @@ export function resolveOperationsAnalyticsLink(backendLink: string | null | unde
   if (path === "/guard/handover") return "/handovers";
   if (path === "/parking") return "/parking-sessions";
   if (path === "/asset/audit") return "/housekeeping";
+  if (path === "/fresh" || path === "/fresh-ops") return "/fresh-ops";
+  if (path === "/deliveries") return "/deliveries";
+  if (path === "/workforce" || path === "/staff") return "/workforce";
+  if (path === "/security-hardware") return "/security-hardware";
+  if (path === "/field-command") return "/field-command";
+  if (path === "/terminals-crew") return "/terminals-crew";
   return null;
 }
