@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
+import { createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
@@ -24,6 +24,7 @@ const portalName = 'Mana Operations';
 const portalId = 'operations' as const;
 const workspaceLabel = 'operations workspace';
 const auth = createAuthApi(api);
+const myAccess = createMyAccessApi(api);
 const accessRule = getPortalAccessRule(portalId);
 const navGroups: readonly AppShellNavGroup[] = [{ id: 'workspace', title: 'Workspace', items: [
   { id: 'overview', label: 'Overview', href: '/' },
@@ -125,7 +126,7 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       subject={user}
       rule={accessRule}
       fallback={<main className="grid min-h-screen place-items-center"><Spinner label="Verifying workspace access" /></main>}
-      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} /><Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
+      denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
         brand={<span className="font-bold text-emerald-700">Mana</span>}
