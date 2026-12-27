@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
 import { createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
+import { AppShell, Badge, Button, Card, CardContent, Input, MyAccessView, NotificationBanner, PageHeader, Spinner, StatCard, UserProfileMenu, type AppShellNavGroup } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 import VisitorOperationsPage from './VisitorOperationsPage';
 import ParcelDeskPage from './ParcelDeskPage';
@@ -129,12 +129,23 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
       denied={(decision) => <main className="mx-auto grid min-h-screen max-w-xl place-items-center p-6"><Card><CardContent className="space-y-4 p-6"><PageHeader title="Workspace unavailable" description={decision.message} />{decision.reason === 'role_or_permission_required' ? <MyAccessView client={myAccess} /> : null}<Button variant="outline" onClick={onLogout} disabled={busy}>Sign out</Button></CardContent></Card></main>}
     >
       <AppShell
-        brand={<span className="font-bold text-emerald-700">Mana</span>}
+        brand={<span className="font-bold tracking-tight text-white">Mana</span>}
         portalName={portalName}
+        sidebarVariant="brand"
         activeItemId={activeItemId}
         navGroups={workspaceNavigation}
         onNavigate={(item) => { if (item.href && !item.disabled) navigateTo(item.href); }}
-        headerActions={<div className="flex items-center gap-3"><Badge variant="success">{workspaceLabel} access verified</Badge><Button variant="outline" size="sm" onClick={onLogout} disabled={busy}>Sign out</Button></div>}
+        headerActions={<Badge variant="success">{workspaceLabel} access verified</Badge>}
+        userMenu={
+          <UserProfileMenu
+            name={user.fullName || user.name || user.email || String(user.userId)}
+            email={user.email}
+            roleLabel={user.role || 'Operations'}
+            contextLabel={user.communityName || (user.communityId ? `Community #${user.communityId}` : 'Operations workspace')}
+            onLogout={onLogout}
+            busy={busy}
+          />
+        }
       >
         {deniedFeature ? <Card><CardContent className="p-6"><PageHeader title="Workflow unavailable" description="The required community module, staff role or account permission is unavailable." /></CardContent></Card> : activeItemId === 'fresh-ops' ? <FreshOpsPage /> : activeItemId === 'staff-tasks' ? <WorkforcePage key={user.communityId} /> : activeItemId === 'turnstiles-sos' ? <OperationsSecurityExtensionsPage /> : activeItemId === 'field-command' ? <OperationsFieldExtPage /> : activeItemId === 'terminals-crew' ? <OperationsTerminalsPage /> : activeItemId === 'analytics' ? <OperationsAnalyticsPage key={user.communityId} locationHref={locationHref} onNavigate={navigateTo} /> : activeItemId === 'parking-sessions' ? <ParkingSessionsPage allowed={canViewParking} canManage={canManageParking} communityId={user.communityId} /> : activeItemId === 'guard-roster' ? <GuardRosterPage key={user.communityId} allowed={canViewRoster} canManage={canManageRoster} /> : activeItemId === 'housekeeping' ? <HousekeepingPage allowed={canViewHousekeeping} /> : activeItemId === 'utility-vehicles' ? <UtilityVehiclesPage allowed={visitorsEnabled && canManageRegisters} /> : activeItemId === 'material-passes' ? <MaterialPassesPage allowed={visitorsEnabled && canManageRegisters} canDecide={canDecidePass} /> : activeItemId === 'group-arrivals' ? <GroupArrivalsPage allowed={canManageGate} /> : activeItemId === 'tower-arrivals' ? <TowerArrivalsPage allowed={canManageGate} /> : activeItemId === 'amenity-gate' ? <AmenityGatePage allowed={canManageAmenity} /> : activeItemId === 'handovers' ? <ShiftHandoverPage key={user.communityId} canManage={canManageGate && canManageRegisters} /> : activeItemId === 'overview' ? <>
           <PageHeader title={portalName} description={`Workspace for authorised ${workspaceLabel} accounts.`} />
