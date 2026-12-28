@@ -24,7 +24,7 @@ export default function OperationsTerminalsPage() {
   const [intercomCalls, setIntercomCalls] = useState<PortalRecord[]>([]);
   const [matrixResult, setMatrixResult] = useState<PortalRecord | null>(null);
   const [communityDevices, setCommunityDevices] = useState<PortalRecord[]>([]);
-  const [displayFeed, setDisplayFeed] = useState<PortalRecord>({});
+  const [lobbyNotices, setLobbyNotices] = useState<PortalRecord[]>([]);
   const [crewBuses, setCrewBuses] = useState<PortalRecord[]>([]);
   const [selectedBus, setSelectedBus] = useState<PortalRecord | null>(null);
 
@@ -38,13 +38,13 @@ export default function OperationsTerminalsPage() {
         ext.listIntercomDevices(),
         ext.listIntercomCalls(),
         ext.listCommunityDevices(),
-        ext.getDeviceDisplayFeed(),
+        api.get<PortalRecord[]>('/notices'),
         ext.listCrewBuses(),
       ]);
       if (res[0].status === 'fulfilled') setIntercomDevices(res[0].value);
       if (res[1].status === 'fulfilled') setIntercomCalls(res[1].value);
       if (res[2].status === 'fulfilled') setCommunityDevices(res[2].value);
-      if (res[3].status === 'fulfilled') setDisplayFeed(res[3].value);
+      if (res[3].status === 'fulfilled' && Array.isArray(res[3].value)) setLobbyNotices(res[3].value);
       if (res[4].status === 'fulfilled') setCrewBuses(res[4].value);
     } finally {
       setLoading(false);
@@ -79,7 +79,7 @@ export default function OperationsTerminalsPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="Intercom Terminals" value={intercomDevices.length} helper={`Recent calls: ${intercomCalls.length}`} />
         <StatCard label="Community Devices" value={communityDevices.length} />
-        <StatCard label="Lobby Notices" value={Array.isArray(displayFeed.notices) ? displayFeed.notices.length : 0} />
+        <StatCard label="Lobby Notices" value={lobbyNotices.length} />
         <StatCard label="Assigned Buses" value={crewBuses.length} />
       </div>
 
