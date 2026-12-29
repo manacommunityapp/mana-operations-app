@@ -16,7 +16,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function OperationsFieldExtPage() {
+export default function OperationsFieldExtPage({ canManageSchoolBus = false }: { canManageSchoolBus?: boolean }) {
   const [tab, setTab] = useState<OpsTab>('cctv');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,7 @@ export default function OperationsFieldExtPage() {
         loads.load('patrol records', ext.listPatrolLogs(), []),
         loads.load('your patrol session', ext.getGuardPatrolSession(), {}),
         loads.load('the bus dashboard', ext.getChildBusDashboard(), {}),
-        loads.load('school buses', ext.listSchoolBuses(), []),
+        canManageSchoolBus ? loads.load('school buses', ext.listSchoolBuses(), []) : Promise.resolve([]),
         loads.load('bus routes', ext.listSchoolBusRoutes(), []),
         loads.load('SOS alerts', ext.listActiveSosAlerts(), []),
       ]);
@@ -61,7 +61,7 @@ export default function OperationsFieldExtPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageSchoolBus]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 
