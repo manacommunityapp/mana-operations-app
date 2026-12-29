@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
 const ext = createPortalModulesApi(api);
 type OpsTab = 'cctv' | 'patrol' | 'child-bus' | 'sos';
@@ -20,6 +22,8 @@ export default function OperationsFieldExtPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
+  const [problems, setProblems] = useState(NO_PROBLEMS);
+
   const [cameras, setCameras] = useState<PortalRecord[]>([]);
   const [checkpoints, setCheckpoints] = useState<PortalRecord[]>([]);
   const [patrolLogs, setPatrolLogs] = useState<PortalRecord[]>([]);
@@ -34,24 +38,26 @@ export default function OperationsFieldExtPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await Promise.allSettled([
-        ext.listCctvCameras(),
-        ext.listPatrolCheckpoints(),
-        ext.listPatrolLogs(),
-        ext.getGuardPatrolSession(),
-        ext.getChildBusDashboard(),
-        ext.listSchoolBuses(),
-        ext.listSchoolBusRoutes(),
-        ext.listActiveSosAlerts(),
+      const loads = trackLoads();
+      const [cctv, points, records, session, dashboard, busRows, routeRows, alerts] = await Promise.all([
+        loads.load('cameras', ext.listCctvCameras(), []),
+        loads.load('patrol checkpoints', ext.listPatrolCheckpoints(), []),
+        loads.load('patrol records', ext.listPatrolLogs(), []),
+        loads.load('your patrol session', ext.getGuardPatrolSession(), {}),
+        loads.load('the bus dashboard', ext.getChildBusDashboard(), {}),
+        loads.load('school buses', ext.listSchoolBuses(), []),
+        loads.load('bus routes', ext.listSchoolBusRoutes(), []),
+        loads.load('SOS alerts', ext.listActiveSosAlerts(), []),
       ]);
-      if (res[0].status === 'fulfilled') setCameras(res[0].value);
-      if (res[1].status === 'fulfilled') setCheckpoints(res[1].value);
-      if (res[2].status === 'fulfilled') setPatrolLogs(res[2].value);
-      if (res[3].status === 'fulfilled') setPatrolSession(res[3].value);
-      if (res[4].status === 'fulfilled') setBusDash(res[4].value);
-      if (res[5].status === 'fulfilled') setBuses(res[5].value);
-      if (res[6].status === 'fulfilled') setRoutes(res[6].value);
-      if (res[7].status === 'fulfilled') setSosAlerts(res[7].value);
+      setCameras(cctv);
+      setCheckpoints(points);
+      setPatrolLogs(records);
+      setPatrolSession(session);
+      setBusDash(dashboard);
+      setBuses(busRows);
+      setRoutes(routeRows);
+      setSosAlerts(alerts);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -82,11 +88,13 @@ export default function OperationsFieldExtPage() {
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
 
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="CCTV Cameras" value={cameras.length} />
-        <StatCard label="Patrol Checkpoints" value={checkpoints.length} helper={`Session: ${textOf(patrolSession, 'status')}`} />
-        <StatCard label="School Buses" value={buses.length} helper={`Routes: ${routes.length}`} />
-        <StatCard label="Active SOS Alerts" value={sosAlerts.length} />
+        <StatCard label="CCTV Cameras" value={countOf(problems, cameras.length, 'cameras')} />
+        <StatCard label="Patrol Checkpoints" value={countOf(problems, checkpoints.length, 'patrol checkpoints')} helper={`Session: ${textOf(patrolSession, 'status')}`} />
+        <StatCard label="School Buses" value={countOf(problems, buses.length, 'school buses')} helper={`Routes: ${countOf(problems, routes.length, 'bus routes')}`} />
+        <StatCard label="Active SOS Alerts" value={countOf(problems, sosAlerts.length, 'SOS alerts')} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -106,7 +114,7 @@ export default function OperationsFieldExtPage() {
 
       {!loading && tab === 'cctv' && (
         <div className="grid gap-3 md:grid-cols-2">
-          {cameras.length === 0 ? <EmptyState title="No CCTV feeds configured" description="Configured RTSP/NVR cameras appear here." /> : cameras.map((cam, idx) => (
+          {problems.failed.has('cameras') ? null : cameras.length === 0 ? <EmptyState title="No CCTV feeds configured" description="Configured RTSP/NVR cameras appear here." /> : cameras.map((cam, idx) => (
             <Card key={String(cam.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
               <div><p className="font-semibold">{textOf(cam, 'name', 'cameraName')}</p><p className="text-xs text-slate-500">Zone: {textOf(cam, 'zone', 'location')}</p></div>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Camera snapshot captured.', () => ext.captureCameraSnapshot(String(cam.id ?? idx)))}>Snapshot</Button>
@@ -182,7 +190,7 @@ export default function OperationsFieldExtPage() {
 
       {!loading && tab === 'sos' && (
         <div className="space-y-3">
-          {sosAlerts.length === 0 ? <EmptyState title="No active SOS emergencies" description="Triggered resident SOS alerts will require acknowledgement here." /> : sosAlerts.map((sos, idx) => {
+          {problems.failed.has('SOS alerts') ? <EmptyState title="SOS alerts are unavailable" description="There may be active emergencies that are not shown here." /> : sosAlerts.length === 0 ? <EmptyState title="No active SOS emergencies" description="Triggered resident SOS alerts will require acknowledgement here." /> : sosAlerts.map((sos, idx) => {
             const id = String(sos.id ?? idx);
             return (
               <Card key={id}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">

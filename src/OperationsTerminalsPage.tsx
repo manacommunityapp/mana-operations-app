@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortalModulesApi, type PortalRecord } from '@manacommunityapp/api-sdk';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 
 const ext = createPortalModulesApi(api);
 type TermTab = 'intercom' | 'devices-lobby' | 'bus-crew';
@@ -20,6 +22,8 @@ export default function OperationsTerminalsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ variant: 'success' | 'error'; text: string } | null>(null);
 
+  const [problems, setProblems] = useState(NO_PROBLEMS);
+
   const [intercomDevices, setIntercomDevices] = useState<PortalRecord[]>([]);
   const [intercomCalls, setIntercomCalls] = useState<PortalRecord[]>([]);
   const [matrixResult, setMatrixResult] = useState<PortalRecord | null>(null);
@@ -34,18 +38,20 @@ export default function OperationsTerminalsPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await Promise.allSettled([
-        ext.listIntercomDevices(),
-        ext.listIntercomCalls(),
-        ext.listCommunityDevices(),
-        api.get<PortalRecord[]>('/notices'),
-        ext.listCrewBuses(),
+      const loads = trackLoads();
+      const [terminals, calls, devices, notices, assigned] = await Promise.all([
+        loads.load('intercom terminals', ext.listIntercomDevices(), []),
+        loads.load('intercom calls', ext.listIntercomCalls(), []),
+        loads.load('community devices', ext.listCommunityDevices(), []),
+        loads.load('lobby notices', api.get<PortalRecord[]>('/notices'), []),
+        loads.load('your buses', ext.listCrewBuses(), []),
       ]);
-      if (res[0].status === 'fulfilled') setIntercomDevices(res[0].value);
-      if (res[1].status === 'fulfilled') setIntercomCalls(res[1].value);
-      if (res[2].status === 'fulfilled') setCommunityDevices(res[2].value);
-      if (res[3].status === 'fulfilled' && Array.isArray(res[3].value)) setLobbyNotices(res[3].value);
-      if (res[4].status === 'fulfilled') setCrewBuses(res[4].value);
+      setIntercomDevices(terminals);
+      setIntercomCalls(calls);
+      setCommunityDevices(devices);
+      setLobbyNotices(Array.isArray(notices) ? notices : []);
+      setCrewBuses(assigned);
+      setProblems(loads.problems());
     } finally {
       setLoading(false);
     }
@@ -76,11 +82,13 @@ export default function OperationsTerminalsPage() {
 
       {notice && <NotificationBanner variant={notice.variant} onDismiss={() => setNotice(null)}>{notice.text}</NotificationBanner>}
 
+      <LoadProblemsBanner problems={problems} onRetry={() => void loadAll()} />
+
       <div className="grid gap-4 md:grid-cols-4">
-        <StatCard label="Intercom Terminals" value={intercomDevices.length} helper={`Recent calls: ${intercomCalls.length}`} />
-        <StatCard label="Community Devices" value={communityDevices.length} />
-        <StatCard label="Lobby Notices" value={lobbyNotices.length} />
-        <StatCard label="Assigned Buses" value={crewBuses.length} />
+        <StatCard label="Intercom Terminals" value={countOf(problems, intercomDevices.length, 'intercom terminals')} helper={`Recent calls: ${countOf(problems, intercomCalls.length, 'intercom calls')}`} />
+        <StatCard label="Community Devices" value={countOf(problems, communityDevices.length, 'community devices')} />
+        <StatCard label="Lobby Notices" value={countOf(problems, lobbyNotices.length, 'lobby notices')} />
+        <StatCard label="Assigned Buses" value={countOf(problems, crewBuses.length, 'your buses')} />
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -165,7 +173,7 @@ export default function OperationsTerminalsPage() {
           <Card>
             <CardHeader><CardTitle>Assigned Crew Buses</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {crewBuses.length === 0 ? <EmptyState title="No buses assigned to your crew account" description="Assigned school buses appear here." /> : crewBuses.map((bus, idx) => {
+              {problems.failed.has('your buses') ? null : crewBuses.length === 0 ? <EmptyState title="No buses assigned to your crew account" description="Assigned school buses appear here." /> : crewBuses.map((bus, idx) => {
                 const bid = String(bus.id ?? idx);
                 return (
                   <div key={bid} className="flex items-center justify-between rounded-lg border p-3 text-sm">
