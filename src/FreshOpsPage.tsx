@@ -3,11 +3,14 @@ import { createFreshApi } from '@manacommunityapp/api-sdk';
 import type { FreshDeliveryRouteSummary, FreshFulfilmentLocationSummary, FreshPicklistSummary } from '@manacommunityapp/types';
 import { Badge, Button, Card, CardContent, EmptyState, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
+import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
+import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
+import { localDate } from './lib/dates';
 
 const freshApi = createFreshApi(api);
 
 export default function FreshOpsPage() {
-  const [manifestDate, setManifestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [manifestDate, setManifestDate] = useState(() => localDate());
   const [picklists, setPicklists] = useState<FreshPicklistSummary[]>([]);
   const [routes, setRoutes] = useState<FreshDeliveryRouteSummary[]>([]);
   const [failedAttempts, setFailedAttempts] = useState<Array<Record<string, unknown>>>([]);
@@ -18,6 +21,7 @@ export default function FreshOpsPage() {
   const [isPerishable, setIsPerishable] = useState(true);
 
   const [loading, setLoading] = useState(true);
+  const [problems, setProblems] = useState(NO_PROBLEMS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -26,16 +30,18 @@ export default function FreshOpsPage() {
     setLoading(true);
     setError('');
     try {
+      const loads = trackLoads();
       const [pkl, rte, failed, locs] = await Promise.all([
-        freshApi.getPicklists(manifestDate).catch(() => []),
-        freshApi.getRoutes(manifestDate).catch(() => []),
-        freshApi.getFailedDeliveryAttempts().catch(() => []),
-        freshApi.getLocations().catch(() => []),
+        loads.load('picklists', freshApi.getPicklists(manifestDate), []),
+        loads.load('delivery routes', freshApi.getRoutes(manifestDate), []),
+        loads.load('failed deliveries', freshApi.getFailedDeliveryAttempts(), []),
+        loads.load('locations', freshApi.getLocations(), []),
       ]);
       setPicklists(pkl);
       setRoutes(rte);
       setFailedAttempts(failed);
       setLocations(locs);
+      setProblems(loads.problems());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load Fresh dispatch operations.');
     } finally {
@@ -94,13 +100,14 @@ export default function FreshOpsPage() {
       />
 
       {error ? <NotificationBanner variant="error">{error}</NotificationBanner> : null}
+      {loading ? null : <LoadProblemsBanner problems={problems} onRetry={() => void load()} />}
       {notice ? <NotificationBanner variant="success">{notice}</NotificationBanner> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Vendor Picklists" value={picklists.length} />
-        <StatCard label="Delivery Routes" value={routes.length} />
-        <StatCard label="Fulfilment Hubs" value={locations.length} />
-        <StatCard label="Failed Attempts" value={failedAttempts.length} />
+        <StatCard label="Vendor Picklists" value={countOf(problems, picklists.length, 'picklists')} />
+        <StatCard label="Delivery Routes" value={countOf(problems, routes.length, 'delivery routes')} />
+        <StatCard label="Fulfilment Hubs" value={countOf(problems, locations.length, 'locations')} />
+        <StatCard label="Failed Attempts" value={countOf(problems, failedAttempts.length, 'failed deliveries')} />
       </div>
 
       {loading ? <div className="grid min-h-36 place-items-center"><Spinner label="Loading Fresh dispatch desk" /></div> : (

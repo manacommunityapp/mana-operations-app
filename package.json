@@ -4,6 +4,7 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/analytics-links.test.ts tests/track-loads.test.ts tests/dates.test.ts",
     "test:analytics": "node --experimental-strip-types --test tests/analytics-links.test.ts",
     "test:handovers": "node --test scripts/handovers.test.mjs"
   },
