@@ -15,6 +15,13 @@ interface WatchlistEntry {
   status?: string;
 }
 
+interface CardPerson {
+  id: number;
+  fullName?: string;
+  name?: string;
+  flatNo?: string | null;
+}
+
 interface AccessCardItem {
   id: number;
   cardNumber?: string;
@@ -34,6 +41,9 @@ export default function OperationsSecurityExtensionsPage() {
   const [childPending, setChildPending] = useState<number | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistEntry[] | null>(null);
   const [cards, setCards] = useState<AccessCardItem[] | null>(null);
+  const [cardName, setCardName] = useState('');
+  const [cardPeople, setCardPeople] = useState<CardPerson[]>([]);
+  const [cardHolder, setCardHolder] = useState('');
   const [error, setError] = useState('');
   const [sosType, setSosType] = useState<SosEmergencyType>('MEDICAL');
   const [sosLocation, setSosLocation] = useState('');
@@ -73,7 +83,7 @@ export default function OperationsSecurityExtensionsPage() {
     setNotice('');
     setError('');
     try {
-      await eco.triggerSos({ emergencyType: sosType, location: sosLocation.trim() });
+      await api.post('/emergency/sos/trigger', { emergencyType: sosType, locationDetails: sosLocation.trim() });
       setNotice(`Emergency SOS (${sosType}) raised for ${sosLocation.trim()}.`);
       setSosLocation('');
     } catch (cause) {
@@ -106,20 +116,37 @@ export default function OperationsSecurityExtensionsPage() {
     }
   }
 
+  async function findCardHolder() {
+    if (!cardName.trim()) return;
+    setError('');
+    try {
+      const found = await api.get<CardPerson[]>(`/users/search?query=${encodeURIComponent(cardName.trim())}`);
+      setCardPeople(Array.isArray(found) ? found : []);
+      setCardHolder('');
+      if (!Array.isArray(found) || found.length === 0) setError('Nobody in this community has that name.');
+    } catch (cause) {
+      setError(`Could not search for the resident. ${errorText(cause)}`);
+    }
+  }
+
   async function issueAccessCard(event: FormEvent) {
     event.preventDefault();
-    if (!cardNo.trim() || !cardFlat.trim()) return;
+    if (!cardNo.trim() || !cardFlat.trim() || !cardHolder) return;
     setBusy(true);
     setNotice('');
     setError('');
     try {
       await api.post('/access/cards', {
+        userId: Number(cardHolder),
         cardNumber: cardNo.trim(),
         flatNo: cardFlat.trim(),
         cardType: 'RFID',
       });
       setCardNo('');
       setCardFlat('');
+      setCardHolder('');
+      setCardPeople([]);
+      setCardName('');
       setNotice('RFID access card issued.');
       await load();
     } catch (cause) {
@@ -203,6 +230,16 @@ export default function OperationsSecurityExtensionsPage() {
           <Card><CardContent className="space-y-3 p-5">
             <h2 className="font-semibold">RFID Access Cards ({cards?.length ?? UNAVAILABLE})</h2>
             <form className="grid gap-2 sm:grid-cols-3" onSubmit={issueAccessCard}>
+              <Input placeholder="Resident's name" value={cardName} onChange={(e) => setCardName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void findCardHolder(); } }} />
+              <Button size="sm" type="button" variant="outline" disabled={busy || !cardName.trim()} onClick={() => void findCardHolder()}>Find</Button>
+              <select required aria-label="Card holder" className="rounded-lg border px-3 py-2 text-sm" value={cardHolder} onChange={(e) => {
+                setCardHolder(e.target.value);
+                const person = cardPeople.find((p) => String(p.id) === e.target.value);
+                if (person?.flatNo) setCardFlat(person.flatNo);
+              }}>
+                <option value="">{cardPeople.length === 0 ? 'Find the resident first' : 'Choose the resident'}</option>
+                {cardPeople.map((p) => <option key={p.id} value={String(p.id)}>{p.fullName || p.name}{p.flatNo ? ` (${p.flatNo})` : ''}</option>)}
+              </select>
               <Input required placeholder="Card # (e.g. RFID-901)" value={cardNo} onChange={(e) => setCardNo(e.target.value)} />
               <Input required placeholder="Flat (e.g. A-204)" value={cardFlat} onChange={(e) => setCardFlat(e.target.value)} />
               <Button size="sm" type="submit" disabled={busy}>Issue card</Button>
