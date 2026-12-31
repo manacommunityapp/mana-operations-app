@@ -2,3 +2,139 @@
 @import '@manacommunityapp/ui-kit/tokens.css';
 @source '../node_modules/@manacommunityapp/ui-kit/src/**/*.{ts,tsx}';
 
+/*
+ * Mana Operations Portal — Stitch Design System Tokens
+ * Aligns @manacommunityapp/ui-kit semantic CSS variables and Tailwind v4 utilities
+ * with the approved Mana Operations Portal design specification.
+ */
+:root {
+  /* Sidebar Gradient & Chrome */
+  --sidebar-start: #1e1b4b;
+  --sidebar-mid: #312e81;
+  --sidebar-end: #4c1d95;
+  --hero-gradient: linear-gradient(180deg, #1e1b4b 0%, #312e81 52%, #4c1d95 100%);
+
+  /* Canvas & Surfaces */
+  --mana-bg-base: #f0f4ff;
+  --mana-bg-card: #ffffff;
+  --mana-bg-elevated: #f2f3ff;
+  --mana-bg-input: #f2f3ff;
+  --ops-surface: #faf8ff;
+  --ops-surface-lowest: #ffffff;
+  --ops-surface-low: #f2f3ff;
+  --ops-surface-container: #eaedff;
+  --ops-surface-high: #dce2f2;
+
+  /* Borders */
+  --mana-border: #c3c6d7;
+  --mana-border-hover: #737688;
+  --border: #c3c6d7;
+
+  /* Typography & Ink */
+  --mana-text-primary: #131b2e;
+  --mana-text-muted: #434655;
+  --mana-text-dim: #737688;
+  --foreground: #131b2e;
+  --muted-foreground: #434655;
+
+  /* Primary Sapphire Blue */
+  --mana-accent: #004ac6;
+  --mana-accent-hover: #003999;
+  --mana-accent-pressed: #002e7a;
+  --mana-accent-glow: rgba(0, 74, 198, 0.14);
+  --mana-accent-soft: #eaedff;
+  --primary: #004ac6;
+  --primary-foreground: #ffffff;
+  --ring: #004ac6;
+
+  /* Semantic Status */
+  --mana-success: #006247;
+  --mana-danger: #ba1a1a;
+  --mana-info: #004ac6;
+  --mana-warning: #855300;
+  --success: #006247;
+  --warning: #855300;
+  --info: #004ac6;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+
+  /* Semantic Containers */
+  --ops-success-container: #e6faf5;
+  --ops-on-success-container: #00513b;
+  --ops-warning-container: #fef3c7;
+  --ops-on-warning-container: #684000;
+  --ops-error-container: #ffdad6;
+  --ops-on-error-container: #93000a;
+  --ops-info-container: #eaedff;
+  --ops-on-info-container: #131b2e;
+  --ops-mint-accent: #00d09c;
+  --ops-saffron-accent: #f59e0b;
+  --ops-inverse-primary: #b4c5ff;
+  --ops-inverse-on-surface: #eef0ff;
+
+  /* Fonts & Radii */
+  --mana-font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-heading: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mana-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-sidebar-start: #1e1b4b;
+  --color-sidebar-mid: #312e81;
+  --color-sidebar-end: #4c1d95;
+  --color-midnight-ink: #0d0d2b;
+  --color-mana-blue: #2563eb;
+  --color-mint-accent: #00d09c;
+  --color-saffron-accent: #f59e0b;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #003999;
+  --color-primary-container: #2563eb;
+  --color-on-primary-container: #ffffff;
+  --color-on-success: #ffffff;
+  --color-success-container: #e6faf5;
+  --color-on-success-container: #00513b;
+  --color-on-warning: #ffffff;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #684000;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-on-info: #ffffff;
+  --color-info-container: #eaedff;
+  --color-on-info-container: #131b2e;
+  --color-light-background: #f0f4ff;
+  --color-light-on-background: #131b2e;
+  --color-light-surface: #faf8ff;
+  --color-light-on-surface: #131b2e;
+  --color-light-surface-container-lowest: #ffffff;
+  --color-light-surface-container-low: #f2f3ff;
+  --color-light-surface-container: #eaedff;
+  --color-light-surface-container-high: #dce2f2;
+  --color-light-on-surface-variant: #434655;
+  --color-light-outline: #737688;
+  --color-light-outline-variant: #c3c6d7;
+  --color-light-inverse-primary: #b4c5ff;
+  --color-light-inverse-on-surface: #eef0ff;
+}
+
+@layer base {
+  body {
+    background-color: var(--mana-bg-base);
+    color: var(--mana-text-primary);
+    font-family: var(--mana-font-sans);
+  }
+}
+
+.ops-card-shadow {
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+}
+
+.ops-sidebar-gradient {
+  background: linear-gradient(180deg, var(--sidebar-start) 0%, var(--sidebar-mid) 52%, var(--sidebar-end) 100%);
+}
+
+.ops-tabular {
+  font-variant-numeric: tabular-nums;
+}
