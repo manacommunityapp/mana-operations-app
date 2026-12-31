@@ -5,6 +5,7 @@ import { api } from './lib/api';
 import { LoadProblemsBanner } from './lib/LoadProblemsBanner';
 import { countOf, NO_PROBLEMS, trackLoads } from './lib/loadProblems';
 import { localDate } from './lib/dates';
+import { buildFreshOpsManifestHtml, openPrintWindow } from './lib/printManifest';
 import {
   OpsBanner,
   OpsButton,
@@ -156,6 +157,18 @@ export default function FreshOpsPage() {
             <OpsButton variant="secondary" onClick={() => void load()} disabled={loading}>
               <OpsIcon name="refresh" className="h-4 w-4 text-light-on-surface-variant" />
               <span>Refresh Data</span>
+            </OpsButton>
+            <OpsButton
+              variant="secondary"
+              disabled={loading || (picklists.length === 0 && routes.length === 0)}
+              onClick={() => {
+                const res = openPrintWindow(buildFreshOpsManifestHtml({ manifestDate, picklists, routes }));
+                if (!res.ok) setError(res.message);
+                else setNotice(res.message);
+              }}
+            >
+              <OpsIcon name="receipt_long" className="h-4 w-4 text-light-on-surface-variant" />
+              <span>Print Manifest</span>
             </OpsButton>
             <OpsButton variant="primary" disabled={busy} onClick={() => void generateManifests()}>
               <OpsIcon name="receipt_long" className="h-4 w-4" />
