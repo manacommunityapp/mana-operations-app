@@ -16,7 +16,7 @@ function textOf(row: PortalRecord, ...keys: string[]): string {
   return '-';
 }
 
-export default function OperationsTerminalsPage() {
+export default function OperationsTerminalsPage({ canManageDevices = false }: { canManageDevices?: boolean }) {
   const [tab, setTab] = useState<TermTab>('intercom');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export default function OperationsTerminalsPage() {
   const [selectedBus, setSelectedBus] = useState<PortalRecord | null>(null);
 
   const [targetFlat, setTargetFlat] = useState('');
-  const [deviceLabel, setDeviceLabel] = useState('');
+  const [callerName, setCallerName] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -42,7 +42,7 @@ export default function OperationsTerminalsPage() {
       const [terminals, calls, devices, notices, assigned] = await Promise.all([
         loads.load('intercom terminals', ext.listIntercomDevices(), []),
         loads.load('intercom calls', ext.listIntercomCalls(), []),
-        loads.load('community devices', ext.listCommunityDevices(), []),
+        canManageDevices ? loads.load('community devices', ext.listCommunityDevices(), []) : [],
         loads.load('lobby notices', api.get<PortalRecord[]>('/notices'), []),
         loads.load('your buses', ext.listCrewBuses(), []),
       ]);
@@ -55,7 +55,7 @@ export default function OperationsTerminalsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageDevices]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
 
@@ -86,14 +86,14 @@ export default function OperationsTerminalsPage() {
 
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="Intercom Terminals" value={countOf(problems, intercomDevices.length, 'intercom terminals')} helper={`Recent calls: ${countOf(problems, intercomCalls.length, 'intercom calls')}`} />
-        <StatCard label="Community Devices" value={countOf(problems, communityDevices.length, 'community devices')} />
+        {canManageDevices ? <StatCard label="Community Devices" value={countOf(problems, communityDevices.length, 'community devices')} /> : null}
         <StatCard label="Lobby Notices" value={countOf(problems, lobbyNotices.length, 'lobby notices')} />
         <StatCard label="Assigned Buses" value={countOf(problems, crewBuses.length, 'your buses')} />
       </div>
 
       <div className="flex flex-wrap gap-2">
         <Button variant={tab === 'intercom' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('intercom')}>Intercom & Wakeup Matrix</Button>
-        <Button variant={tab === 'devices-lobby' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('devices-lobby')}>Kiosk & Lobby Displays</Button>
+        {canManageDevices ? <Button variant={tab === 'devices-lobby' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('devices-lobby')}>Kiosk & Lobby Displays</Button> : null}
         <Button variant={tab === 'bus-crew' ? 'primary' : 'outline'} size="sm" onClick={() => setTab('bus-crew')}>Bus Crew Trip Mode</Button>
       </div>
 
@@ -106,15 +106,17 @@ export default function OperationsTerminalsPage() {
             <CardContent className="space-y-3">
               <div className="flex gap-2">
                 <Input placeholder="Flat number (e.g. A-402)" value={targetFlat} onChange={(e) => setTargetFlat(e.target.value)} />
-                <Button disabled={busy || !targetFlat.trim()} onClick={() => void runAction('Intercom call initiated.', async () => {
-                  await ext.initiateIntercomCall({ flatNumber: targetFlat.trim(), callType: 'VISITOR_GATE' });
+                <Input placeholder="Visitor's name" value={callerName} onChange={(e) => setCallerName(e.target.value)} />
+                <Button disabled={busy || !targetFlat.trim() || !callerName.trim()} onClick={() => void runAction('Intercom call initiated.', async () => {
+                  await ext.initiateIntercomCall({ flatNumber: targetFlat.trim(), callerName: callerName.trim() });
                   setTargetFlat('');
+                  setCallerName('');
                 })}>Call Flat</Button>
               </div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('OEM wakeup probe completed.', async () => {
+              {canManageDevices ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('OEM wakeup probe completed.', async () => {
                 const res = await ext.evaluateOemWakeup({ oemVendor: 'XIAOMI_MIUI', appState: 'KILLED_APP', fcmHighPriority: true, fcmTtlSeconds: 15, oemAutostartWhitelisted: true });
                 setMatrixResult(res);
-              })}>Test OEM Wakeup Matrix</Button>
+              })}>Test OEM Wakeup Matrix</Button> : null}
               {matrixResult ? <pre className="rounded bg-slate-50 p-2 text-xs">{JSON.stringify(matrixResult, null, 2)}</pre> : null}
             </CardContent>
           </Card>
@@ -130,7 +132,7 @@ export default function OperationsTerminalsPage() {
               ))}
               {intercomCalls.slice(0, 5).map((c, idx) => (
                 <div key={'call-' + String(c.id ?? idx)} className="flex items-center justify-between rounded-lg bg-slate-50 p-2 text-xs">
-                  <span>Flat {textOf(c, 'flatNumber', 'calleeName')}</span>
+                  <span>{textOf(c, 'callerName')} · {textOf(c, 'deviceName')}</span>
                   <Badge>{textOf(c, 'status')}</Badge>
                 </div>
               ))}
@@ -139,16 +141,12 @@ export default function OperationsTerminalsPage() {
         </div>
       )}
 
-      {!loading && tab === 'devices-lobby' && (
+      {!loading && canManageDevices && tab === 'devices-lobby' && (
         <div className="space-y-4">
           <Card>
-            <CardHeader><CardTitle>Register Kiosk / Lobby Display Device</CardTitle></CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              <Input placeholder="Device label (e.g. Tower A Lobby Screen)" value={deviceLabel} onChange={(e) => setDeviceLabel(e.target.value)} className="max-w-sm" />
-              <Button disabled={busy || !deviceLabel.trim()} onClick={() => void runAction('Device registered.', async () => {
-                await ext.registerCommunityDevice({ mode: 'LOBBY_DISPLAY', label: deviceLabel.trim() });
-                setDeviceLabel('');
-              })}>Register Terminal</Button>
+            <CardHeader><CardTitle>Kiosks and lobby displays</CardTitle></CardHeader>
+            <CardContent className="text-sm text-slate-600">
+              A tablet registers itself when it is set up as a kiosk or lobby display. It then appears here, where you approve or block it.
             </CardContent>
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
@@ -156,7 +154,7 @@ export default function OperationsTerminalsPage() {
               const id = String(dev.id ?? idx);
               return (
                 <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
-                  <div><p className="font-semibold">{textOf(dev, 'label', 'deviceName')}</p><p className="text-xs text-slate-500">{textOf(dev, 'mode', 'status')}</p></div>
+                  <div><p className="font-semibold">{textOf(dev, 'label', 'deviceName')}</p><p className="text-xs text-slate-500">{textOf(dev, 'kind')} · {textOf(dev, 'status')}</p></div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Device approved.', () => ext.approveCommunityDevice(id))}>Approve</Button>
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Block state updated.', () => ext.toggleCommunityDeviceBlocked(id, !Boolean(dev.blocked)))}>{dev.blocked ? 'Unblock' : 'Block'}</Button>
