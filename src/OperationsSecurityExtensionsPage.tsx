@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { createAutomationApi, createEcosystemApi, type AutomationTrustCheckDecision, type SosEmergencyType } from '@manacommunityapp/api-sdk';
+import { createAutomationApi, createEcosystemApi, createNodApi, NOD_PORTAL_PROFILES, type AutomationTrustCheckDecision, type SosEmergencyType } from '@manacommunityapp/api-sdk';
 import type { AnprGateSummary } from '@manacommunityapp/types';
-import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, Input, NodControlPanel, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const eco = createEcosystemApi(api);
 const automationApi = createAutomationApi();
+const nodApi = createNodApi({ portal: 'operations' });
+const nodProfile = NOD_PORTAL_PROFILES.operations;
 
 interface WatchlistEntry {
   id: number;
@@ -251,6 +253,15 @@ export default function OperationsSecurityExtensionsPage() {
               </div>
             ))}
           </CardContent></Card>
+
+          <NodControlPanel
+            client={nodApi}
+            appId={nodProfile.id}
+            portalName={nodProfile.name}
+            skillName={nodProfile.skill}
+            defaultWorkflow={nodProfile.defaultWorkflows[0]}
+            guardrails={nodProfile.guardrails}
+          />
         </div>
       )}
     </div>
