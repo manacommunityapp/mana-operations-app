@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { evaluatePortalAccess, getPortalAccessRule, hasAnyRole } from '@manacommunityapp/auth-sdk';
 import { PortalAccessProvider } from '@manacommunityapp/auth-sdk/react';
-import { createAuthApi, createMyAccessApi, ManaApiError, type StoredUser } from '@manacommunityapp/api-sdk';
-import { AuthPanel, Button, Card, CardContent, MyAccessView, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { createAuthApi, createMyAccessApi, createNodApi, listPortalNodModules, ManaApiError, NOD_PORTAL_PROFILES, resolveNodModuleContext, type StoredUser } from '@manacommunityapp/api-sdk';
+import { AuthPanel, Button, Card, CardContent, MyAccessView, NodModuleDrawerButton, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+
+const nodApi = createNodApi({ portal: 'operations' });
+const nodProfile = NOD_PORTAL_PROFILES.operations;
+const nodModules = [...listPortalNodModules('operations')];
 import { api, onUnauthorized } from './lib/api';
 import { OpsShell, type OpsNavGroup } from './components/OpsShell';
 import { OpsBanner, OpsButton, OpsCard, OpsIcon, OpsPageHeader, OpsStatusBadge } from './components/OpsPrimitives';
@@ -348,6 +352,17 @@ function Workspace({ user, onLogout, busy }: { user: StoredUser; onLogout(): voi
             />
           )}
       </OpsShell>
+      <NodModuleDrawerButton
+        variant="floating"
+        client={nodApi}
+        appId={nodProfile.id}
+        portalName={nodProfile.name}
+        skillName={nodProfile.skill}
+        activeModule={resolveNodModuleContext('operations', pathname)}
+        modules={nodModules}
+        reviewerName={user.fullName || user.email}
+        guardrails={nodProfile.guardrails}
+      />
     </PortalAccessProvider>
   );
 }
