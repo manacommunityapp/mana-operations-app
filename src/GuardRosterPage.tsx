@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, CardContent, DateField, Input, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, DateField, Input, Modal, PageHeader, Spinner } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 type Shift = {
@@ -54,6 +54,7 @@ function Roster({ canManage }: { canManage: boolean }) {
   const [guardError, setGuardError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingShift, setPendingShift] = useState<ActiveGuard | null>(null);
   const bounds = monthBounds(month);
 
   useEffect(() => {
@@ -88,7 +89,13 @@ function Roster({ canManage }: { canManage: boolean }) {
       setActionError('This guard already has a shift at those times. Review the roster.');
       return;
     }
-    if (!window.confirm(`Schedule ${selected.fullName} for ${date}, ${startTime}–${endTime}?`)) return;
+    setPendingShift(selected);
+  }
+
+  async function confirmSchedule() {
+    if (!pendingShift || !canManage || loading || saving || error || guardError) return;
+    const selected = pendingShift;
+    setPendingShift(null);
     setSaving(true);
     try {
       await api.post<Shift>('/guards/shifts', { guardId: selected.id, shiftDate: date, startTime, endTime, gate: gate.trim() || undefined });
@@ -134,5 +141,22 @@ function Roster({ canManage }: { canManage: boolean }) {
         <tbody>{filtered.map((shift) => <tr key={shift.id} className="border-b last:border-b-0"><td className="whitespace-nowrap p-2">{shift.shiftDate}</td><td className="p-2">{shift.guardName}</td><td className="whitespace-nowrap p-2">{shift.startTime.slice(0, 5)}–{shift.endTime.slice(0, 5)}</td><td className="p-2">{shift.gate || '—'}</td><td className="p-2"><Badge variant={shift.status === 'MISSED' ? 'danger' : shift.status === 'COMPLETED' ? 'success' : 'default'}>{statusLabel(shift.status)}</Badge></td></tr>)}</tbody>
       </table></div>}
     </CardContent></Card>}
+    <Modal
+      open={Boolean(pendingShift)}
+      onClose={() => { if (!saving) setPendingShift(null); }}
+      title="Confirm shift schedule"
+      description={pendingShift ? `Schedule ${pendingShift.fullName} for ${date}, ${startTime}–${endTime}?` : undefined}
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" disabled={saving} onClick={() => setPendingShift(null)}>Cancel</Button>
+          <Button disabled={saving} onClick={() => void confirmSchedule()}>Schedule shift</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">
+        {gate.trim() ? `Assigned gate: ${gate.trim()}` : 'No gate assigned.'}
+      </p>
+    </Modal>
   </div>;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Badge, Button, Card, CardContent, Input, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
+import { Badge, Button, Card, CardContent, Input, Modal, NotificationBanner, PageHeader, Spinner, StatCard } from '@manacommunityapp/ui-kit';
 import { api } from './lib/api';
 
 const kinds = ['RESIDENT', 'VISITOR', 'DELIVERY', 'STAFF'] as const;
@@ -35,6 +35,8 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingCheckIn, setPendingCheckIn] = useState<string | null>(null);
+  const [pendingCheckOut, setPendingCheckOut] = useState<ParkingSession | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true); setLoadError('');
@@ -49,7 +51,7 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function checkIn(event: FormEvent<HTMLFormElement>) {
+  function checkIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalized = vehicle.toUpperCase().replace(/\s+/g, '');
     if (!canManage || !normalized || normalized.length > 30 || busy || loading || loadError) return;
@@ -58,7 +60,13 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
       setActionError('This vehicle is already in the active register. Review its current session.');
       return;
     }
-    if (!window.confirm('Record parking entry for ' + normalized + '?')) return;
+    setPendingCheckIn(normalized);
+  }
+
+  async function confirmCheckIn() {
+    if (!pendingCheckIn || !canManage || busy || loading || loadError) return;
+    const normalized = pendingCheckIn;
+    setPendingCheckIn(null);
     setBusy(true);
     try {
       await api.post('/parking/sessions/check-in', { communityId, vehicleNumber: normalized, sessionType: kind });
@@ -72,8 +80,10 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
     }
   }
 
-  async function checkOut(session: ParkingSession) {
-    if (!canManage || busy || loading || loadError || !window.confirm('Record departure for ' + session.vehicleNumber + '?')) return;
+  async function confirmCheckOut() {
+    const session = pendingCheckOut;
+    if (!session || !canManage || busy || loading || loadError) return;
+    setPendingCheckOut(null);
     setBusy(true); setActionError(''); setNotice('');
     try {
       await api.post('/parking/sessions/' + session.id + '/check-out', undefined, { params: { communityId } });
@@ -117,9 +127,39 @@ function ParkingRegister({ communityId, canManage }: { communityId: number; canM
         <h2 className="font-semibold">Active vehicles ({filtered.length})</h2>
         {filtered.length === 0 ? <p className="text-sm text-slate-500">No matching parking sessions.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
           <thead className="border-b text-slate-500"><tr><th className="p-2">Vehicle</th><th className="p-2">Type</th><th className="p-2">Entry</th><th className="p-2">Slot ID</th><th className="p-2">Status</th><th className="p-2" /></tr></thead>
-          <tbody>{filtered.map((session) => <tr key={session.id} className="border-b last:border-b-0"><td className="whitespace-nowrap p-2 font-medium">{session.vehicleNumber}</td><td className="p-2">{session.sessionType}</td><td className="whitespace-nowrap p-2">{displayTime(session.entryTime)}</td><td className="p-2">{session.slotId ?? '—'}</td><td className="p-2"><Badge variant={session.overstayFlag ? 'warning' : 'success'}>{session.overstayFlag ? 'Overstay' : 'Active'}</Badge></td><td className="p-2">{canManage && <Button size="sm" variant="outline" disabled={busy} onClick={() => void checkOut(session)}>Record departure</Button>}</td></tr>)}</tbody>
+          <tbody>{filtered.map((session) => <tr key={session.id} className="border-b last:border-b-0"><td className="whitespace-nowrap p-2 font-medium">{session.vehicleNumber}</td><td className="p-2">{session.sessionType}</td><td className="whitespace-nowrap p-2">{displayTime(session.entryTime)}</td><td className="p-2">{session.slotId ?? '—'}</td><td className="p-2"><Badge variant={session.overstayFlag ? 'warning' : 'success'}>{session.overstayFlag ? 'Overstay' : 'Active'}</Badge></td><td className="p-2">{canManage && <Button size="sm" variant="outline" disabled={busy} onClick={() => setPendingCheckOut(session)}>Record departure</Button>}</td></tr>)}</tbody>
         </table></div>}
       </CardContent></Card>
     </>}
+    <Modal
+      open={Boolean(pendingCheckIn)}
+      onClose={() => { if (!busy) setPendingCheckIn(null); }}
+      title="Confirm parking entry"
+      description={pendingCheckIn ? `Record parking entry for ${pendingCheckIn} (${kind})?` : undefined}
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" disabled={busy} onClick={() => setPendingCheckIn(null)}>Cancel</Button>
+          <Button disabled={busy} onClick={() => void confirmCheckIn()}>Record entry</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">This starts an active parking session in the register.</p>
+    </Modal>
+    <Modal
+      open={Boolean(pendingCheckOut)}
+      onClose={() => { if (!busy) setPendingCheckOut(null); }}
+      title="Confirm parking departure"
+      description={pendingCheckOut ? `Record departure for ${pendingCheckOut.vehicleNumber}?` : undefined}
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" disabled={busy} onClick={() => setPendingCheckOut(null)}>Cancel</Button>
+          <Button disabled={busy} onClick={() => void confirmCheckOut()}>Record departure</Button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">This closes the active parking session.</p>
+    </Modal>
   </div>;
 }
