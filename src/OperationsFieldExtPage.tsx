@@ -117,7 +117,7 @@ export default function OperationsFieldExtPage({ canManageSchoolBus = false }: {
           {problems.failed.has('cameras') ? null : cameras.length === 0 ? <EmptyState title="No CCTV feeds configured" description="Configured RTSP/NVR cameras appear here." /> : cameras.map((cam, idx) => (
             <Card key={String(cam.id ?? idx)}><CardContent className="flex items-center justify-between p-4 text-sm">
               <div><p className="font-semibold">{textOf(cam, 'name', 'cameraName')}</p><p className="text-xs text-slate-500">Zone: {textOf(cam, 'zone', 'location')}</p></div>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Camera snapshot captured.', () => ext.captureCameraSnapshot(String(cam.id ?? idx)))}>Snapshot</Button>
+              <Button size="sm" variant="outline" disabled={busy || cam.id == null} onClick={() => cam.id != null && void runAction('Camera snapshot captured.', () => ext.captureCameraSnapshot(String(cam.id)))}>Snapshot</Button>
             </CardContent></Card>
           ))}
         </div>
@@ -191,13 +191,13 @@ export default function OperationsFieldExtPage({ canManageSchoolBus = false }: {
       {!loading && tab === 'sos' && (
         <div className="space-y-3">
           {problems.failed.has('SOS alerts') ? <EmptyState title="SOS alerts are unavailable" description="There may be active emergencies that are not shown here." /> : sosAlerts.length === 0 ? <EmptyState title="No active SOS emergencies" description="Triggered resident SOS alerts will require acknowledgement here." /> : sosAlerts.map((sos, idx) => {
-            const id = String(sos.id ?? idx);
+            const id = sos.id != null ? String(sos.id) : null;
             return (
-              <Card key={id}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <Card key={id ?? `sos-${idx}`}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div><p className="font-semibold">{textOf(sos, 'type', 'residentName')} — {textOf(sos, 'unitNumber', 'location')}</p><p className="text-xs text-slate-500">{textOf(sos, 'description', 'status')}</p></div>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="danger" disabled={busy} onClick={() => void runAction('SOS acknowledged.', () => ext.acknowledgeSosAlert(id))}>Acknowledge</Button>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('SOS resolved.', () => ext.resolveSosAlert(id))}>Resolve</Button>
+                  <Button size="sm" variant="danger" disabled={busy || !id} onClick={() => id && void runAction('SOS acknowledged.', () => ext.acknowledgeSosAlert(id))}>Acknowledge</Button>
+                  <Button size="sm" variant="outline" disabled={busy || !id} onClick={() => id && void runAction('SOS resolved.', () => ext.resolveSosAlert(id))}>Resolve</Button>
                 </div>
               </CardContent></Card>
             );

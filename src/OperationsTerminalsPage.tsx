@@ -127,7 +127,7 @@ export default function OperationsTerminalsPage({ canManageDevices = false }: { 
               {intercomDevices.map((d, idx) => (
                 <div key={String(d.id ?? idx)} className="flex items-center justify-between rounded-lg border p-3 text-sm">
                   <span>{textOf(d, 'name', 'deviceName')}</span>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Unlock signal dispatched.', () => ext.unlockIntercomDevice(String(d.id ?? idx)))}>Unlock Gate</Button>
+                  <Button size="sm" variant="outline" disabled={busy || d.id == null} onClick={() => d.id != null && void runAction('Unlock signal dispatched.', () => ext.unlockIntercomDevice(String(d.id)))}>Unlock Gate</Button>
                 </div>
               ))}
               {intercomCalls.slice(0, 5).map((c, idx) => (
@@ -151,13 +151,13 @@ export default function OperationsTerminalsPage({ canManageDevices = false }: { 
           </Card>
           <div className="grid gap-3 md:grid-cols-2">
             {communityDevices.map((dev, idx) => {
-              const id = String(dev.id ?? idx);
+              const id = dev.id != null ? String(dev.id) : null;
               return (
-                <Card key={id}><CardContent className="flex items-center justify-between p-4 text-sm">
+                <Card key={id ?? `dev-${idx}`}><CardContent className="flex items-center justify-between p-4 text-sm">
                   <div><p className="font-semibold">{textOf(dev, 'label', 'deviceName')}</p><p className="text-xs text-slate-500">{textOf(dev, 'kind')} · {textOf(dev, 'status')}</p></div>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Device approved.', () => ext.approveCommunityDevice(id))}>Approve</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Block state updated.', () => ext.toggleCommunityDeviceBlocked(id, !Boolean(dev.blocked)))}>{dev.blocked ? 'Unblock' : 'Block'}</Button>
+                    <Button size="sm" variant="outline" disabled={busy || !id} onClick={() => id && void runAction('Device approved.', () => ext.approveCommunityDevice(id))}>Approve</Button>
+                    <Button size="sm" variant="outline" disabled={busy || !id} onClick={() => id && void runAction('Block state updated.', () => ext.toggleCommunityDeviceBlocked(id, !Boolean(dev.blocked)))}>{dev.blocked ? 'Unblock' : 'Block'}</Button>
                   </div>
                 </CardContent></Card>
               );
@@ -172,14 +172,14 @@ export default function OperationsTerminalsPage({ canManageDevices = false }: { 
             <CardHeader><CardTitle>Assigned Crew Buses</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {problems.failed.has('your buses') ? null : crewBuses.length === 0 ? <EmptyState title="No buses assigned to your crew account" description="Assigned school buses appear here." /> : crewBuses.map((bus, idx) => {
-                const bid = String(bus.id ?? idx);
+                const bid = bus.id != null ? String(bus.id) : null;
                 return (
-                  <div key={bid} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                  <div key={bid ?? `bus-${idx}`} className="flex items-center justify-between rounded-lg border p-3 text-sm">
                     <div><p className="font-semibold">{textOf(bus, 'busNumber')}</p><p className="text-xs text-slate-500">{textOf(bus, 'routeName', 'schoolName')}</p></div>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={async () => setSelectedBus(await ext.getCrewBus(bid))}>Roster</Button>
-                      <Button size="sm" disabled={busy} onClick={() => void runAction('Morning trip started.', () => ext.startCrewTrip(bid, 'TO_SCHOOL'))}>Start Trip</Button>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => void runAction('Trip ended.', () => ext.endCrewTrip(bid))}>End</Button>
+                      <Button size="sm" variant="outline" disabled={!bid} onClick={async () => bid && setSelectedBus(await ext.getCrewBus(bid))}>Roster</Button>
+                      <Button size="sm" disabled={busy || !bid} onClick={() => bid && void runAction('Morning trip started.', () => ext.startCrewTrip(bid, 'TO_SCHOOL'))}>Start Trip</Button>
+                      <Button size="sm" variant="outline" disabled={busy || !bid} onClick={() => bid && void runAction('Trip ended.', () => ext.endCrewTrip(bid))}>End</Button>
                     </div>
                   </div>
                 );
