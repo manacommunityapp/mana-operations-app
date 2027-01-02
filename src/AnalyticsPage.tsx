@@ -11,6 +11,19 @@ import { resolveOperationsAnalyticsLink } from './lib/analyticsLinks';
 
 const analyticsApi = createAnalyticsHubApi(api);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const OPS_MODULE_KEYS = new Set([
+  'security',
+  'guards',
+  'emergency',
+  'parking',
+  'helpdesk',
+  'facilities',
+  'bookings',
+  'utilities',
+  'fresh-food',
+  'mobility',
+  'summary',
+]);
 
 function parseAnalyticsLocation(locationHref: string): {
   moduleKey?: string;
@@ -51,7 +64,9 @@ export default function OperationsAnalyticsPage({
     setModulesError('');
     try {
       const list = await analyticsApi.getModules();
-      setModules(list.filter((item) => item.scope === 'COMMUNITY'));
+      const communityModules = list.filter((item) => item.scope === 'COMMUNITY');
+      const opsModules = communityModules.filter((item) => OPS_MODULE_KEYS.has(item.key));
+      setModules(opsModules.length > 0 ? opsModules : communityModules);
     } catch (cause) {
       setModulesError(cause instanceof Error ? cause.message : 'The list of analytics could not be loaded.');
     } finally {
@@ -99,6 +114,7 @@ export default function OperationsAnalyticsPage({
         error={modulesError}
         onRetry={() => void loadModules()}
         onOpenModule={(key) => onNavigate(`/analytics/${encodeURIComponent(key)}`)}
+        onOpenPage={(key, nextPage) => onNavigate(`/analytics/${encodeURIComponent(key)}/${encodeURIComponent(nextPage)}${query}`)}
       />
     );
   }
@@ -152,6 +168,7 @@ export default function OperationsAnalyticsPage({
     <AnalyticsReportPageView
       module={activeModule}
       page={activePage}
+      modules={modules}
       from={from}
       to={to}
       maxDate={isoLocalDate(new Date())}
@@ -160,6 +177,7 @@ export default function OperationsAnalyticsPage({
       fetching={reportLoading}
       error={reportError}
       onBack={() => onNavigate('/analytics')}
+      onSelectModule={(nextModule) => onNavigate(`/analytics/${encodeURIComponent(nextModule)}${query}`)}
       onSelectPage={(nextPage) => {
         onNavigate(`/analytics/${encodeURIComponent(activeModule.key)}/${encodeURIComponent(nextPage)}${query}`);
       }}
